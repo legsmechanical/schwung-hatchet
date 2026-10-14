@@ -4,9 +4,20 @@
 #include <vector>
 #include <string>
 
+/* Stands in for the shim's export, found by move_info_read() through dlsym
+ * (the test binary is linked -rdynamic). g_info_ok 0 = a host that does not
+ * provide it, like dAVEBOx's stub today. */
+static int g_info_ok = 0; static int g_info_root = -1; static char g_info_scale[24] = "";
+extern "C" int schwung_move_info(move_info_t *out, size_t cap) {
+    if (!g_info_ok) return 0;
+    memset(out, 0, cap); out->size = sizeof(move_info_t); out->version = 1; out->valid = 1;
+    out->root_note = (int8_t)g_info_root; strncpy(out->scale, g_info_scale, sizeof out->scale - 1);
+    return 1;
+}
+
 struct Ev { double beat; uint8_t s, a, b; };
 static midi_fx_api_v1_t *api; static void *inst; static int fails = 0;
-static double g_beat = -1.0; static double g_bpm = 120.0; static double g_clock = 0.0;   /* test's own clock, for free-run */
+static double g_beat = -1.0; static double g_bpm = 120.0; static float g_host_bpm = 0.0f; static double g_clock = 0.0;   /* test's own clock, for free-run */
 static std::vector<Ev> evs;
 static host_api_v1_t host;
 
@@ -41,6 +52,9 @@ static std::vector<double> hit_beats() {          /* beats at which note-ons hap
 static int count(uint8_t st, int a = -1, int b = -1) {
     int n = 0; for (auto &e : evs) if ((e.s & 0xF0) == st && (a < 0 || e.a == a) && (b < 0 || e.b == b)) n++; return n;
 }
+static std::vector<Ev> since(size_t m) { return std::vector<Ev>(evs.begin() + (long)m, evs.end()); }
+static std::vector<int> ons_since(size_t m) { std::vector<int> v; for (size_t i = m; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) v.push_back(evs[i].a); return v; }
+static int last_cc(int num, size_t m = 0) { int v = -1; for (size_t i = m; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0xB0 && evs[i].a == num) v = evs[i].b; return v; }
 static void chord_on(std::vector<int> c) { for (int n : c) send(0x90, (uint8_t)n, 100); }
 static void chord_off(std::vector<int> c) { for (int n : c) send(0x80, (uint8_t)n, 0); }
 static bool balanced() {                           /* every note-on has had its note-off */
@@ -53,6 +67,7 @@ static bool balanced() {                           /* every note-on has had its 
 int main() {
     memset(&host, 0, sizeof host); host.sample_rate = 44100;
     host.get_beat_position = []() -> double { return g_beat; };
+    host.get_bpm = []() -> float { return g_host_bpm; };
     api = move_midi_fx_init(&host);
     const std::vector<int> E = {52, 56, 59};
 
@@ -66,7 +81,8 @@ int main() {
     bool released_first = true; { int on[128] = {0};
         for (auto &e : evs) { if ((e.s & 0xF0) == 0x80) on[e.a] = 0; if ((e.s & 0xF0) == 0x90 && e.b > 0) { if (on[e.a]) released_first = false; on[e.a] = 1; } } }
     check(released_first, "a note is let go before it is struck again");
-    check(count(0xB0, CC_STYLE, S_PUNK) >= 1, "Set Style: the pattern sends HATCHET its style");
+    check(val((player_t *)inst, "style") == S_PUNK, "Set Style: the pattern chooses its style (PLAYER's own)");
+    check(last_cc(CC_STRUM_SPEED) == (85 * 127 + 50) / 100, "... and HATCHET is told that style's feel (Punk strum speed)");
     chord_off(E); run(0.5);
     size_t after = evs.size(); run(1.0);
     check(balanced() && evs.size() == after, "letting go stops it, and every note is released");
@@ -79,15 +95,16 @@ int main() {
     check(count(0xB0, CC_NEXT_STROKE, 127) >= 1, "Buzzcocks 16ths: upstrokes are sent as upstrokes");
 
     fresh(); api->set_param(inst, "pattern", "Downstrums"); api->set_param(inst, "section", "Verse"); chord_on(E); run(1.0);
-    bool verse_mute = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_MUTE_DEPTH && e.b > 0) verse_mute = true;
+    bool verse_mute = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NOTE_MUTE && e.b > 0) verse_mute = true;
     check(verse_mute, "Section Verse: the strums are palm-muted");
     api->set_param(inst, "section", "Chorus"); evs.clear(); run(2.0);
-    bool chorus_open = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_MUTE_DEPTH && e.b == 0) chorus_open = true;
+    bool chorus_open = true, any = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NOTE_MUTE) { any = true; if (e.b) chorus_open = false; }
+    chorus_open = chorus_open && any;
     check(chorus_open, "Section Chorus: the mute comes off");
 
     fresh(); api->set_param(inst, "pattern", "Maiden Gallop"); chord_on({40, 47, 52}); run(1.0);
     bool chug = false, open = false;
-    for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_MUTE_DEPTH) { if (e.b > 0) chug = true; else open = true; }
+    for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NOTE_MUTE) { if (e.b > 0) chug = true; else open = true; }
     check(chug && open, "Maiden Gallop: muted chugs with open accents");
     check(count(0xB0, CC_NEXT_RANGE, RANGE_LOW) >= 3, "Maiden Gallop: played on the low strings");
 
@@ -99,7 +116,7 @@ int main() {
     double up_at = -1; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NEXT_STROKE && e.b == 127) { up_at = e.beat; break; }
     check(up_at > 0.5 + 0.06, "Lizzy Shuffle: its swing pushes the off-16th late");
 
-    fresh(false); api->set_param(inst, "pattern", "Down-Up 8ths"); api->set_param(inst, "bpm", "120");
+    fresh(false); api->set_param(inst, "pattern", "Down-Up 8ths"); api->set_param(inst, "tempo_src", "Manual"); api->set_param(inst, "bpm", "120");
     chord_on(E); run(0.1);
     check(count(0x90) >= 3, "no transport: it starts the moment the chord is held");
     run(2.0); h = hit_beats();
@@ -107,6 +124,7 @@ int main() {
 
     fresh(); api->set_param(inst, "mode", "Off"); send(0x90, 60, 100);
     check(evs.size() == 1 && evs[0].a == 60, "Mode Off: notes pass straight through");
+    run(0.05); check(count(0xB0) == 0, "Mode Off from the start: nothing is sent to HATCHET");
     fresh(); send(0xE0, 0, 80); check(evs.size() == 1 && evs[0].s == 0xE0, "Play: pitch bend still passes through");
 
     fresh(); api->set_param(inst, "pattern", "Downstrums"); api->set_param(inst, "latch", "On");
@@ -131,11 +149,121 @@ int main() {
     }
     check(true, "every pattern plays and releases cleanly (failures listed above)");
 
-    fresh(); api->set_param(inst, "pattern", "Stax 2 and 4"); api->set_param(inst, "swing", "33");
-    char st[1024]; api->get_param(inst, "state", st, sizeof st);
-    fresh(); api->set_param(inst, "state", st); char b[32];
-    api->get_param(inst, "pattern", b, sizeof b); int pat = atoi(b); api->get_param(inst, "swing", b, sizeof b);
-    check(!strcmp(kPatterns[pat].name, "Stax 2 and 4") && atoi(b) == 33, "state: pattern and an edited swing both come back");
+    fresh(); api->set_param(inst, "pattern", "Stax 2 and 4"); api->set_param(inst, "swing", "33"); api->set_param(inst, "ring", "77");
+    char st[2048]; api->get_param(inst, "state", st, sizeof st);
+    fresh(); api->set_param(inst, "state", st); char b[64];
+    api->get_param(inst, "pattern", b, sizeof b); int pat = atoi(b); api->get_param(inst, "swing", b, sizeof b); int sw = atoi(b);
+    api->get_param(inst, "ring", b, sizeof b);
+    check(!strcmp(kPatterns[pat].name, "Stax 2 and 4") && sw == 33 && atoi(b) == 77, "state: pattern, and a swing and a ring edited after it, all come back");
+    fresh(); api->set_param(inst, "state", "{\"mode\":1,\"pattern\":3}"); api->get_param(inst, "mode", b, sizeof b);
+    check(atoi(b) == 2, "a state saved before Shape existed: its Play mode loads as Pattern");
+
+    /* ---- the feel HATCHET is told ---- */
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Ethereal"); run(0.1);
+    check(last_cc(CC_RING) == 127 && last_cc(CC_ROLL) == (60 * 127 + 75) / 150 && last_cc(CC_DRONES) == 127, "Style Ethereal: HATCHET is told Ring 100, Roll 60 ms, Drones on");
+    size_t m0 = evs.size(); api->set_param(inst, "ring", "40"); run(0.05);
+    check(last_cc(CC_RING, m0) == (40 * 127 + 50) / 100 && count(0xB0) - 0 > 0 && since(m0).size() == 1, "editing one feel setting sends just that one");
+    m0 = evs.size(); api->set_param(inst, "mode", "Off"); run(0.05);
+    check(last_cc(CC_CLEAR_FEEL, m0) == 0, "Mode Off hands HATCHET its own settings back (CC 119)");
+
+    /* ---- Shape: what you play, as the style plays it ---- */
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Punk"); run(0.1);
+    m0 = evs.size(); send(0x90, 40, 120); check(evs.size() == m0, "Shape: a note waits for the block (to hear the rest of its chord)");
+    run(0.01); auto on1 = ons_since(m0);
+    check(on1.size() == 3 && on1[0] == 40 && on1[1] == 47 && on1[2] == 52, "Punk: one low note is fretted as a power chord (root, 5th, octave)");
+    check(last_cc(CC_NEXT_STROKE, m0) == 1 && last_cc(CC_NOTE_MUTE, m0) == 0, "Punk: a downstroke, and a hard hit is open");
+    m0 = evs.size(); send(0x80, 40, 0); run(0.01);
+    check(count(0x80) == 3 && balanced(), "letting go of the played note lets go of the whole power chord");
+    m0 = evs.size(); send(0x90, 40, 70); run(0.01);
+    check(last_cc(CC_NOTE_MUTE, m0) == (60 * 127 + 50) / 100, "Punk: a soft hit is palm-muted, at Punk's depth (60%)");
+    send(0x80, 40, 0); run(0.5);
+    m0 = evs.size(); chord_on({45, 52, 57, 61}); run(0.01);
+    check(ons_since(m0).size() == 4, "Punk: a CHORD is played as the chord: voicing turns only a lone note into a power chord");
+    chord_off({45, 52, 57, 61}); run(0.01); check(balanced(), "... and is let go");
+
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Natural"); run(0.1);
+    m0 = evs.size(); send(0x90, 64, 100); run(0.01); send(0x80, 64, 0); run(0.01);
+    auto sv = since(m0);
+    check(ons_since(m0).size() == 1 && count(0x80) == 1, "Natural: a note is played as it is");
+
+    /* twin leads: a harmonized line, and a hammer-on that moves the harmony too */
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "NWOBHM");
+    api->set_param(inst, "key", "A"); api->set_param(inst, "scale", "Minor"); run(0.1);
+    m0 = evs.size(); send(0x90, 69, 100); run(0.2); auto h1 = ons_since(m0);
+    check(h1.size() == 2 && h1[0] == 69 && h1[1] == 72, "NWOBHM in A minor: A4 is harmonized a diatonic third up (C5)");
+    m0 = evs.size(); send(0x90, 71, 100); run(0.01);
+    seq.clear(); for (auto &e : since(m0)) if ((e.s & 0xF0) == 0x90 || ((e.s & 0xF0) == 0xB0 && e.a == CC_LEGATO_FROM)) seq.push_back(e.a);
+    check(seq.size() == 4 && seq[0] == CC_LEGATO_FROM && seq[1] == 71 && seq[2] == CC_LEGATO_FROM && seq[3] == 74, "... B4 held over it hammers on, sent as fretted-from (CC 103) for melody AND harmony");
+    int from1 = -1, from2 = -1; for (auto &e : since(m0)) if ((e.s & 0xF0) == 0xB0 && e.a == CC_LEGATO_FROM) { if (from1 < 0) from1 = e.b; else from2 = e.b; }
+    check(from1 == 69 && from2 == 72, "... from A4 and from C5");
+    check(last_cc(CC_NEXT_STROKE, m0) < 0, "... and a hammer-on is not a stroke");
+    send(0x80, 71, 0); run(0.01); send(0x80, 69, 0); run(0.01); check(balanced(), "letting go releases melody and harmony");
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "NWOBHM"); api->set_param(inst, "key", "Off"); run(0.1);
+    m0 = evs.size(); send(0x90, 76, 100); run(0.01); h1 = ons_since(m0);
+    check(h1.size() == 2 && h1[1] == 80, "no key: the harmony is a major third up");
+    send(0x80, 76, 0); run(0.1); m0 = evs.size(); send(0x90, 40, 80); run(0.01);
+    check(last_cc(CC_NOTE_MUTE, m0) > 0, "NWOBHM: an unaccented low note is a muted chug");
+    send(0x80, 40, 0); run(0.01); m0 = evs.size(); send(0x90, 40, 120); run(0.01);
+    check(last_cc(CC_NOTE_MUTE, m0) == 0, "NWOBHM: an accent opens it");
+    send(0x80, 40, 0); run(0.01);
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Stax"); api->set_param(inst, "key", "C"); run(0.1);
+    m0 = evs.size(); send(0x90, 64, 100); run(0.01); h1 = ons_since(m0);
+    check(h1.size() == 2 && h1[1] == 55, "Stax in C: E4 is played with the G a sixth below (a Cropper double-stop)");
+
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Punk"); run(0.1);
+    send(0x90, 57, 100); run(0.2); m0 = evs.size(); send(0x90, 59, 100); run(0.01);
+    check(last_cc(CC_LEGATO_FROM, m0) < 0 && last_cc(CC_LEGATO, 0) == 0, "Punk (legato off): an overlapping note is picked, and HATCHET's own legato is turned off");
+
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "New Wave"); run(0.1);
+    m0 = evs.size(); chord_on({48, 52, 55}); run(0.01); h1 = ons_since(m0);
+    check(h1.size() == 3 && h1[0] == 60 && h1[1] == 64 && h1[2] == 67, "Lift Chords: C major played low is fretted an octave up");
+    chord_off({48, 52, 55}); run(0.01); check(balanced(), "Lift Chords: letting go of what was played releases what sounded");
+
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Angular"); run(0.1);
+    m0 = evs.size(); chord_on({64, 67, 71}); run(0.01);
+    check(last_cc(CC_NEXT_CHOKE, m0) == 40, "Angular: a chord is choked (80 ms)");
+    chord_off({64, 67, 71}); run(0.3); m0 = evs.size(); send(0x90, 76, 100); run(0.01);
+    check(last_cc(CC_NEXT_CHOKE, m0) == 0, "Angular: a single note is not");
+    send(0x80, 76, 0); run(0.01);
+
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Chicken Scratch"); run(0.1);
+    m0 = evs.size(); for (int n : {64, 67, 71}) send(0x90, (uint8_t)n, 60); run(0.01);
+    check(last_cc(CC_NEXT_GHOST, m0) == 127, "Chicken Scratch: a soft strum is dead notes");
+    chord_off({64, 67, 71}); run(0.01);
+
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "stroke", "Beat 16ths"); run(0.1);
+    int ups[4]; for (int k = 0; k < 4; k++) { g_beat = 8.0 + k * 0.25; m0 = evs.size(); send(0x90, 64, 100); run(0.01); ups[k] = last_cc(CC_NEXT_STROKE, m0) == 127; send(0x80, 64, 0); run(0.1); }
+    check(!ups[0] && ups[1] && !ups[2] && ups[3], "Beat 16ths: single notes go down-up-down-up on the 16ths");
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Hardcore"); run(0.1);
+    for (int k = 0; k < 40; k++) { chord_on({40, 47, 52, 55, 59, 64}); run(0.01); chord_off({40, 47, 52, 55, 59, 64}); run(0.01); }
+    check(balanced(), "Shape: forty six-note hits in a row, nothing left hanging");
+
+    /* ---- the song, from the host ---- */
+    fresh(); char kn[64];
+    api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "Off"), "Key Host, a host that does not provide it (dAVEBOx today): no key");
+    g_info_ok = 1; g_info_root = 4; strcpy(g_info_scale, "Minor"); run(0.2);
+    api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "E Minor"), "Key Host on stock Schwung: Move's E Minor is followed live");
+    strcpy(g_info_scale, "Pentatonic Minor"); g_info_root = 9; run(0.2);
+    api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "A Minor"), "a pentatonic scale harmonizes in its parent (A minor pentatonic: A minor)");
+    strcpy(g_info_scale, "Whole Tone"); run(0.2);
+    api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "Off"), "whole tone has no seven-note scale: parallel intervals");
+    api->set_param(inst, "key", "D"); api->set_param(inst, "scale", "Dorian"); api->get_param(inst, "key_now", kn, sizeof kn);
+    check(!strcmp(kn, "D Dorian"), "Key set by hand overrides the host");
+    g_info_ok = 0;
+
+    fresh(false); g_host_bpm = 90.0f; api->get_param(inst, "tempo_now", kn, sizeof kn);
+    check(atof(kn) == 90.0, "Tempo Host: the host's tempo");
+    api->set_param(inst, "pattern", "Down-Up 8ths"); chord_on(E); run(0.1);
+    { double t0 = g_clock; run(2.0); h = hit_beats(); /* g_clock is in beats at g_bpm 120 */
+      check(h.size() >= 3 && fabs((h[2] - h[1]) - 0.5 * 120.0 / 90.0) < 0.03, "no transport: the pattern runs at the host's 90 bpm"); (void)t0; }
+    api->set_param(inst, "tempo_src", "Manual"); api->set_param(inst, "bpm", "150"); api->get_param(inst, "tempo_now", kn, sizeof kn);
+    check(atof(kn) == 150.0, "Tempo Manual: its own setting");
+    g_host_bpm = 0.0f; api->set_param(inst, "tempo_src", "Host"); api->get_param(inst, "tempo_now", kn, sizeof kn);
+    check(atof(kn) == 150.0, "Tempo Host with no host tempo: falls back to the setting");
+
+    { char big[65536]; int n = api->get_param(inst, "ui_hierarchy", big, sizeof big); int keys = 0;
+      for (const char *q = big; (q = strstr(q, "\"key\":")); q++) keys++;
+      check(n > 0 && n < (int)sizeof big && keys == N_PARAMS, "ui_hierarchy: every parameter, typed, exactly once"); }
 
     printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;

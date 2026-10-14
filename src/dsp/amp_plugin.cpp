@@ -404,6 +404,35 @@ static int amp_get_param(void *inst, const char *key, char *buf, int len) {
     return snprintf(buf, len, "%g", a->value[i]);
 }
 
+/* MIDI: HATCHET PLAYER's presets set the amp with these CCs. Both hosts give
+ * an audio effect, through move_audio_fx_on_midi, what a MIDI effect returns
+ * when a note arrives — so PLAYER sends them with the first note after a
+ * preset loads, before that note sounds. A CC here is the same as turning the
+ * knob: it is saved with the set. Numbers HATCHET ignores. */
+enum { AMP_CC_PRESENCE = 9, AMP_CC_LEVEL = 12, AMP_CC_CAB = 14, AMP_CC_WIDTH = 15,
+       AMP_CC_VOICE = 85, AMP_CC_GAIN = 86, AMP_CC_BASS = 87, AMP_CC_MID = 89, AMP_CC_TREBLE = 90 };
+
+extern "C" void move_audio_fx_on_midi(void *inst, const uint8_t *msg, int len, int source) {
+    amp_t *a = (amp_t *)inst;
+    (void)source;
+    if (!a || len < 3 || (msg[0] & 0xF0) != 0xB0) return;
+    const float v = msg[2], pct = v * 100.0f / 127.0f;
+    const char *key = NULL; float to = 0.0f;
+    switch (msg[1]) {
+        case AMP_CC_VOICE:    key = "voice";    to = v; break;
+        case AMP_CC_CAB:      key = "cab";      to = v; break;
+        case AMP_CC_GAIN:     key = "gain";     to = pct; break;
+        case AMP_CC_BASS:     key = "bass";     to = pct; break;
+        case AMP_CC_MID:      key = "mid";      to = pct; break;
+        case AMP_CC_TREBLE:   key = "treble";   to = pct; break;
+        case AMP_CC_PRESENCE: key = "presence"; to = pct; break;
+        case AMP_CC_WIDTH:    key = "width";    to = pct; break;
+        case AMP_CC_LEVEL:    key = "level";    to = -24.0f + v * 36.0f / 127.0f; break;
+        default: return;
+    }
+    set_value(a, pidx(key), floorf(to + 0.5f));
+}
+
 static audio_fx_api_v2_t g_api;
 
 extern "C" audio_fx_api_v2_t *move_audio_fx_init_v2(const host_api_v1_t *host) {

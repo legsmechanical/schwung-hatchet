@@ -143,6 +143,15 @@ int main(int argc, char **argv) {
       auto y = run(chord(2.0, 0.0)); bool finite = true; for (int16_t v : y) if (v == -32768) finite = false;
       check(finite, "everything at maximum: clipped at full scale, never wrapped"); }
 
+    /* MIDI: HATCHET PLAYER's presets set the amp */
+    { fresh(); char b3[64];
+      uint8_t m1[3] = {0xB0, 85, 5}, m2[3] = {0xB0, 86, 76}, m3[3] = {0xB0, 12, 64}, m4[3] = {0x90, 60, 100};
+      move_audio_fx_on_midi(inst, m1, 3, 0); move_audio_fx_on_midi(inst, m2, 3, 0); move_audio_fx_on_midi(inst, m3, 3, 0); move_audio_fx_on_midi(inst, m4, 3, 0);
+      api->get_param(inst, "voice", b3, sizeof b3); bool v_ok = !strcmp(b3, "Heavy");
+      api->get_param(inst, "gain", b3, sizeof b3); bool g_ok = atoi(b3) == 60;
+      api->get_param(inst, "level", b3, sizeof b3);
+      check(v_ok && g_ok && atoi(b3) == -6, "CCs 85/86/12 set Voice (Heavy), Gain (60) and Level (-6 dB); a note changes nothing"); }
+
     /* cost */
     fresh(); api->set_param(inst, "voice", "Metal"); api->set_param(inst, "width", "50");
     auto x = chord(20.0); clock_t t0 = clock(); run(x); double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC;

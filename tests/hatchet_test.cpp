@@ -123,6 +123,23 @@ int main() {
       check(d4, "clock running: two \"and\"s in a row are both upstrokes (the beat decides, not alternation)");
       move_plugin_init_v2(NULL); }
 
+    { /* palm mute is a depth; dead notes keep the click and lose the pitch; choke lets go early */
+      auto tail = [&](const char *k1, const char *v1, const char *k2, const char *v2, double &early, double &late) {
+          fresh(); api->set_param(inst, "loose", "0"); if (k1) api->set_param(inst, k1, v1); if (k2) api->set_param(inst, k2, v2);
+          render_ms(50); midi(0x90, 45, 110); size_t m0 = pcm.size(); render_ms(15); early = 20 * log10(rms(m0) + 1e-9);
+          render_ms(185); size_t m1 = pcm.size(); render_ms(200); late = 20 * log10(rms(m1) + 1e-9); };
+      double e0, l0, e5, l5, e10, l10, ed, ld, ec, lc;
+      tail(NULL, NULL, NULL, NULL, e0, l0);
+      tail("mute", "1", "mute_dep", "40", e5, l5);
+      tail("mute", "1", "mute_dep", "100", e10, l10);
+      tail("dead", "1", NULL, NULL, ed, ld);
+      tail("choke", "60", NULL, NULL, ec, lc);
+      printf("      (0.2-0.4 s level: open %.1f, mute 40%% %.1f, mute 100%% %.1f, dead %.1f, choke 60 ms %.1f dB)\n", l0, l5, l10, ld, lc);
+      check(l0 > l5 + 3 && l5 > l10 + 3, "palm mute depth: more depth, shorter note, in steps");
+      check(ld < l0 - 30, "dead notes: no pitch left after 200 ms");
+      check(ed > e0 - 12, "dead notes: the first 15 ms (the click) is still there");
+      check(lc < l0 - 20, "choke: the note is let go after 60 ms with the key still held"); }
+
     /* sleeping strings: a free string that has gone quiet is not computed */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; int asleep = 0;
       for (int s = 0; s < HATCHET_STRINGS; s++) asleep += h->s[s].asleep;

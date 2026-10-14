@@ -81,7 +81,11 @@ bass(couple) = result, bridgeWave with {
     ctlNote = ot.input.key + ot.input.pitchWheel*midiPitchWheelRange : max(minNote) : min(maxNote);
     ctlFreq = ba.midikey2hz(ctlNote);
     ctlNote01 = ctlNote : it.remap(minNote, maxNote, 0, 1);
-    muteRaw = button("Articulation_Mute");       // unsmoothed: bounceEfficiency is ramped below
+    muteRaw = nentry("Articulation_Mute", 0, 0, 1, 0.01);   // palm mute depth; unsmoothed: bounceEfficiency is ramped below
+    // Fret-hand mute: the fingers touch the string without fretting it, so a
+    // pick makes the percussive "chk" of a scratch strum or a ghost note. The
+    // click is untouched; the pitch dies in tens of milliseconds.
+    deadRaw = nentry("Dead", 0, 0, 1, 0.01);
     ringRaw = max(ringAmount, button("Articulation_Ring"));
     wound = openKey < 53;                       // E A D wound, G B e plain
     // Per-pick random values in -1..1, written by the HOST at each note-on.
@@ -117,7 +121,7 @@ bass(couple) = result, bridgeWave with {
     bounceEfficiencyOpen = dBps2eff(it.interpolate_linear(sustain, 60, openRate));
     loopScale = min(1, pow(60/ctlFreq, 1.25));
     bounceEfficiencyMuted = 0.5;
-    articulationMuteTerm = dBps2eff(muteRaw*170);
+    articulationMuteTerm = dBps2eff(muteRaw*170 + deadRaw*1500);
     // ── SCHWUNG PORT ADDITION (not upstream) ──────────────────────────────
     // The released string damps to bounceEfficiencyRelease instead of straight
     // to bounceEfficiencyMuted.

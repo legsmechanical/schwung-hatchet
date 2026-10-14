@@ -155,7 +155,10 @@ static const param_def_t PARAMS[] = {
     {"sustain",  "Sustain",     "Sustain",           K_NUM,      0, 100, 100, "%"},
     {"ring",     "Ring",        "Ring",              K_NUM,      0, 100,   0, "%"},
     {"strike",   "Pick Hard",   "StrikeHardness",    K_NUM,      0, 100,  50, "%"},
-    {"mute",     "Palm Mute",   "Articulation_Mute", K_TOGGLE,   0,   1,   0, NULL},
+    {"mute",     "Palm Mute",   NULL,                K_TOGGLE,   0,   1,   0, NULL},
+    {"mute_dep", "Mute Depth",  NULL,                K_HOST,     0, 100,  70, "%"},
+    {"dead",     "Dead Notes",  NULL,                K_TOGGLE,   0,   1,   0, NULL},
+    {"choke",    "Choke",       NULL,                K_HOST,     0, 250,   0, "ms"},
     {"altpick",  "Alt Pick",    NULL,                K_TOGGLE,   0,   1,   1, NULL},
     {"depth",    "Pick Depth",  "Pick_Depth",        K_NUM,      0, 200, 100, "%"},
     {"strum",    "Strum",       NULL,                K_TOGGLE,   0,   1,   1, NULL},
@@ -183,7 +186,8 @@ typedef struct {
     ZoneMap     zones;
     FAUSTFLOAT *zone[HATCHET_PARAM_COUNT];
     FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_trigger, *z_pick_up, *z_pitchwheel, *z_wake;
-    FAUSTFLOAT *z_legato, *z_glide_ms;
+    FAUSTFLOAT *z_legato, *z_glide_ms, *z_mute, *z_dead;
+    uint64_t    choke_at;    /* frame the fret hand lets go (Choke), 0 = never */
     int         note;        /* MIDI note sounding on this string, or -1 when free */
     uint32_t    age;         /* note-on counter value when it was last picked      */
     int         sustained;   /* key is up, the pedal is holding it                 */
@@ -241,11 +245,14 @@ static int held_count(const hatchet_t *a) {
     return n;
 }
 
+static void apply_hand(hatchet_t *a);
+
 static void set_value(hatchet_t *a, int i, float display) {
     const param_def_t *p = &PARAMS[i];
     float v = clampf(display, p->min, p->max);
     if (p->kind == K_PICKUP) v = floorf(v + 0.5f);
     a->value[i] = v;
+    if (!strcmp(p->key, "mute") || !strcmp(p->key, "mute_dep") || !strcmp(p->key, "dead")) apply_hand(a);
     if (!p->zone) return;
     float z = (p->kind == K_TOGGLE) ? (v >= 0.5f ? 1.0f : 0.0f) : v;
     for (int s = 0; s < HATCHET_STRINGS; s++)
@@ -261,6 +268,17 @@ static int string_can_play(int s, int note) {
 }
 
 static int on(const hatchet_t *a, const char *key) { return a->value[param_index(key)] >= 0.5f; }
+
+/* Palm mute and dead notes are the hand resting on the strings: they apply to
+ * every string, ringing or not, the moment they change. */
+static void apply_hand(hatchet_t *a) {
+    float mute = on(a, "mute") ? a->value[param_index("mute_dep")] / 100.0f : 0.0f;
+    float dead = on(a, "dead") ? 1.0f : 0.0f;
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
+        if (a->s[s].z_mute) *a->s[s].z_mute = (FAUSTFLOAT)mute;
+        if (a->s[s].z_dead) *a->s[s].z_dead = (FAUSTFLOAT)dead;
+    }
+}
 static int ms_to_frames(float ms) { return (int)(ms * (float)MOVE_SAMPLE_RATE / 1000.0f); }
 
 /* How far a fret is from where the hand is. Open strings need no hand. */
@@ -339,6 +357,8 @@ static void fire_pick(hatchet_t *a, hatchet_string_t *st) {
     if (st->z_key)      *st->z_key      = (FAUSTFLOAT)st->ev_note;
     st->pending = st->ev_vel;
     st->onset = st->ev_at;
+    float choke_ms = a->value[param_index("choke")];
+    st->choke_at = choke_ms > 0.0f ? st->ev_at + (uint64_t)ms_to_frames(choke_ms) : 0;
     st->ev_active = 0;
     st->ev_release_pending = st->ev_release;
 }
@@ -519,10 +539,13 @@ static const char *kUiHierarchy =
    "\"params\":["
      "\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"ring\",\"gain\","
      "{\"level\":\"picking\",\"label\":\"Picking\"},"
+     "{\"level\":\"muting\",\"label\":\"Muting\"},"
      "{\"level\":\"midi\",\"label\":\"MIDI\"}"
    "]},"
- "\"picking\":{\"name\":\"Picking\",\"knobs\":[\"strike\",\"mute\",\"altpick\",\"depth\",\"strum\",\"strum_spd\",\"legato\",\"handpos\"],"
-   "\"params\":[\"strike\",\"mute\",\"altpick\",\"depth\",\"strum\",\"strum_spd\",\"legato\",\"handpos\"]},"
+ "\"picking\":{\"name\":\"Picking\",\"knobs\":[\"strike\",\"altpick\",\"depth\",\"strum\",\"strum_spd\",\"legato\",\"handpos\"],"
+   "\"params\":[\"strike\",\"altpick\",\"depth\",\"strum\",\"strum_spd\",\"legato\",\"handpos\"]},"
+ "\"muting\":{\"name\":\"Muting\",\"knobs\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"],"
+   "\"params\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"]},"
  "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\"],"
    "\"params\":[\"pw_range\",\"sens\"]}"
 "}}";
@@ -622,6 +645,9 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
         st->z_wake       = st->zones.find("WakeUp");
         st->z_legato     = st->zones.find("Articulation_Legato");
         st->z_glide_ms   = st->zones.find("Glide_Time");
+        st->z_mute       = st->zones.find("Articulation_Mute");
+        st->z_dead       = st->zones.find("Dead");
+        st->choke_at     = 0;
         st->ev_active = 0; st->nkeys = 0; st->onset = 0; st->ev_release_pending = 0;
         st->note = -1;
         st->age = 0;
@@ -857,6 +883,12 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
                     if (st->ev_release_pending) { st->ev_release_pending = 0; if (st->nkeys <= 1) string_release(st); }
                 }
                 pos = end;
+            }
+            /* Choke: the fret hand lets the note go shortly after the pick, key
+             * held or not. The string is free again; the key stays down. */
+            if (st->choke_at && a->now + (uint64_t)n >= st->choke_at) {
+                st->choke_at = 0;
+                if (st->z_gate) *st->z_gate = 0.0f;
             }
             float peak = 0.0f;
             for (int i = 0; i < n; i++) {

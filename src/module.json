@@ -47,6 +47,10 @@
             "label": "Picking"
           },
           {
+            "level": "muting",
+            "label": "Muting"
+          },
+          {
             "level": "midi",
             "label": "MIDI"
           }
@@ -56,7 +60,6 @@
         "name": "Picking",
         "knobs": [
           "strike",
-          "mute",
           "altpick",
           "depth",
           "strum",
@@ -66,13 +69,27 @@
         ],
         "params": [
           "strike",
-          "mute",
           "altpick",
           "depth",
           "strum",
           "strum_spd",
           "legato",
           "handpos"
+        ]
+      },
+      "muting": {
+        "name": "Muting",
+        "knobs": [
+          "mute",
+          "mute_dep",
+          "dead",
+          "choke"
+        ],
+        "params": [
+          "mute",
+          "mute_dep",
+          "dead",
+          "choke"
         ]
       },
       "midi": {

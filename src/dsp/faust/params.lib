@@ -55,7 +55,8 @@ midiPitchWheelRange = hslider("[330]Midi_PitchWheel_range[group:MIDI][export:Pit
 
 //toneKnob01 = it.interpolate_linear(ot.input.modWheel, hslider("[220]Tone_Knob[group:Bass][export:Tone Knob][unit:%]", 50, 0, 100, 0.01) / 100, 1);
 
-articulationMute = button("Articulation_Mute") : ot.smoothParamFast;
+// HATCHET: a DEPTH, 0 open .. 1 full palm mute, not a switch.
+articulationMute = nentry("Articulation_Mute", 0, 0, 1, 0.01) : ot.smoothParamFast;
 
 articulationFinger = button("Articulation_Finger") : ot.smoothParamFast;
 articulationPick = button("Articulation_Pick") : ot.smoothParamFast;

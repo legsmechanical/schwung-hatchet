@@ -23,7 +23,9 @@ also a plain switch** on HATCHET.
 
 ## Toolkit — what a style is made of
 
-Every style is a setting of these, on PLAYER's pages. **Custom** keeps whatever they are set to.
+Every style is a setting of these. The guitarist's decisions are on PLAYER's pages; the feel
+(strum, ring, vibrato, position) is shown and edited on HATCHET, where the style sets it as
+overrides. **Custom** keeps whatever they are set to.
 
 | Tool | Settings | Reaches HATCHET as |
 |---|---|---|
@@ -157,6 +159,10 @@ strings with Bend set to All Strings). Vibrato shakes a held lead note or double
 chord.
 
 ## Takeover patterns (HATCHET PLAYER, Pattern mode) ✅
+
+Since 2026-10-14 each pattern belongs to one style and is named for its rhythm ("Gallop",
+"Off-beat Stabs"); the Pattern knob lists only the current style's. The band names below are
+what each was written after.
 
 Per genre, hold a chord and it plays. A first list to grow from:
 

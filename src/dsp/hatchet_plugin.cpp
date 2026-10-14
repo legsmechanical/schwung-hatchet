@@ -1077,9 +1077,13 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     const param_def_t *p = find_param(key);
     if (!p) return -1;   /* NEGATIVE for an unknown key: 0 would claim the value is "" */
     int i = (int)(p - PARAMS);
-    if (p->kind == K_TOGGLE) return snprintf(buf, buf_len, "%d", a->value[i] >= 0.5f ? 1 : 0);
-    if (p->kind == K_ENUM) return snprintf(buf, buf_len, "%d", (int)a->value[i]);
-    return snprintf(buf, buf_len, "%.3f", a->value[i]);
+    /* What HATCHET is playing with: a protocol override if one is set (a
+     * style HATCHET PLAYER chose), else the saved value. Turning the knob
+     * from here makes it yours (set_value); "state" saves only yours. */
+    float v = eff(a, i);
+    if (p->kind == K_TOGGLE) return snprintf(buf, buf_len, "%d", v >= 0.5f ? 1 : 0);
+    if (p->kind == K_ENUM) return snprintf(buf, buf_len, "%d", (int)v);
+    return snprintf(buf, buf_len, "%.3f", v);
 }
 
 static int v2_get_error(void *instance, char *buf, int buf_len) {

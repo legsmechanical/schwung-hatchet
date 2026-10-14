@@ -227,7 +227,7 @@ int main() {
       fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
       midi(0xB0, 107, 127); midi(0xB0, 106, 64); midi(0xB0, 22, 64);
       char b2[64]; api->get_param(inst, "ring", b2, sizeof b2);
-      check(val(h, "ring") > 99 && atoi(b2) == 0, "CC 107 overrides Ring; the saved Ring still reads 0");
+      check(val(h, "ring") > 99 && atoi(b2) == 100, "CC 107 overrides Ring, and Ring reads what it plays (100)");
       check(fabsf(val(h, "roll") - 75.6f) < 0.5f && on(h, "mute") && fabsf(val(h, "mute_dep") - 50.4f) < 0.5f, "CC 106 Roll and CC 22 Palm Mute are overrides too");
       check(*h->s[0].zones.find("Ring") > 99, "... and the string model gets the override");
       char st[4096]; api->get_param(inst, "state", st, sizeof st);

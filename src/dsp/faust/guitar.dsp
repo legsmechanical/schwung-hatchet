@@ -77,6 +77,16 @@ CLICK_GAIN = 0.4;
 PICK_GAIN = 0.9;
 HAMMER = 0.04;
 HAMMER_LEVEL = 0.3;
+// A fretted note ends at a fret wire with a fingertip behind it; an open string
+// at the bone nut. The fingertip takes a little energy and a little top.
+FRET_LOSS = 0.30;    // the decay rate (dB/s) is this much faster when fretted
+FRET_TILT = 0.02;    // and each reflection this much darker (before loopScale)
+// String stiffness: a real string's upper harmonics run sharp, by
+// f_n = n f0 sqrt(1 + B n^2). B per open string (plain G the stiffest, as on a
+// real guitar); it grows with the square of how much shorter the fretted
+// length is. STIFF scales it all (0 = an ideal, perfectly harmonic string).
+STIFF = 1.0;
+DISP_STAGES = 4;
 bass(couple) = result, bridgeWave with {
     hammerTrig = (key != key') * (articulationLegato > 0.5) * (ot.input.gate > 0.5) * (1 - trigger);
     fOpen = ba.midikey2hz(openKey);
@@ -96,6 +106,30 @@ bass(couple) = result, bridgeWave with {
     deadRaw = nentry("Dead", 0, 0, 1, 0.01);
     ringRaw = max(ringAmount, button("Articulation_Ring"));
     wound = openKey < 53;                       // E A D wound, G B e plain
+    fretted = (ot.input.key - openKey) > 0.5;   // not the open string (bends don't count)
+
+    // ── STIFFNESS ──────────────────────────────────────────────────────────
+    // DISP_STAGES first-order all-passes at the bridge, coefficient -s: their
+    // delay falls with frequency, so higher harmonics come round sooner and run
+    // sharp. For a loop of D0 samples, B needs a delay curvature
+    // K = B D0^3 / (2 pi^2) (the small-angle K = B D0^3 / 8pi^2, times 4: the
+    // all-passes flatten early, and x4 was fitted to land within ~15% of B over
+    // the first ten harmonics from low E open to high E at the 24th fret). The
+    // stage coefficient solves s(1+s) = (K/stages)(1-s)^3, by Newton from a
+    // close guess. Control rate: it follows where the note is headed.
+    bOpen = ba.if(openKey < 43, 8e-5, ba.if(openKey < 48, 7e-5, ba.if(openKey < 53, 6e-5,
+            ba.if(openKey < 57, 1.5e-4, ba.if(openKey < 62, 8e-5, 5e-5)))));
+    stiffB = STIFF * bOpen * (ctlFreq/fOpen) * (ctlFreq/fOpen);
+    dispX = stiffB * pow(ma.SR/ctlFreq, 3) / (2*ma.PI*ma.PI) / DISP_STAGES;
+    newton(x, s) = max(0, min(0.9, s - (s*(1+s) - x*(1-s)*(1-s)*(1-s)) / (1 + 2*s + 3*x*(1-s)*(1-s))));
+    dispS = (1 - pow(1/(1+dispX), 1/3)) : seq(i, 6, newton(dispX)) : ot.smoothing.smoothT60(0.02);
+    // The all-passes' delay at the fundamental, taken back out of the loop so
+    // the string stays in tune. Computed per sample from the coefficient as it
+    // is NOW and the pitch as it is NOW, so a slide or a hammer-on, where the
+    // coefficient is still moving, does not go out of tune on the way.
+    dispA = 0 - dispS;
+    dispTau(f) = DISP_STAGES * (1 - dispA*dispA) / (1 + 2*dispA*cos(2*ma.PI*f/ma.SR) + dispA*dispA);
+    disperse = seq(i, DISP_STAGES, fi.tf1(dispA, 1, dispA));
     // Per-pick random values in -1..1, written by the HOST at each note-on.
     // They were six noise generators and six 8192-sample delay lines per
     // string, running every sample to be read once per note.
@@ -125,7 +159,7 @@ bass(couple) = result, bridgeWave with {
     // they hold across five octaves. Upstream's per-bounce constants were tuned
     // for a bass's range; up here a note bounces 16x as often and died at once.
     dBps2eff(r) = pow(10, 0-(r/20)/(2*ctlFreq));
-    openRate = it.interpolate_linear(ctlNote01, 6, 8) * ba.if(wound, 1.15, 0.9);
+    openRate = it.interpolate_linear(ctlNote01, 6, 8) * ba.if(wound, 1.15, 0.9) * (1 + FRET_LOSS*fretted);
     bounceEfficiencyOpen = dBps2eff(it.interpolate_linear(sustain, 60, openRate));
     loopScale = min(1, pow(60/ctlFreq, 1.25));
     bounceEfficiencyMuted = 0.5;
@@ -175,7 +209,7 @@ bass(couple) = result, bridgeWave with {
 
 
     // stringFilter = fi.lowpass(1, stringCutoff);
-    loopTilt = (it.interpolate_linear(stringBrightness, 0.1, 0.04) * ba.if(wound, 1.3, 0.75) + muteRaw*0.15) * loopScale;
+    loopTilt = (it.interpolate_linear(stringBrightness, 0.1, 0.04) * ba.if(wound, 1.3, 0.75) + FRET_TILT*fretted + muteRaw*0.15) * loopScale;
     // ^ a palm on the strings takes the top off first: the thud of a chug
     stringFilter = ot.filter.pinking(loopTilt);
     
@@ -183,7 +217,7 @@ bass(couple) = result, bridgeWave with {
     //stringFilter = fi.svf.lp(stringCutoff*1.27201964951, 0.57735026919);
     // SCHWUNG PORT ADDITION: the corners move with the pick direction.
     transientFilter = fi.highpass(1, pickClickHP) : fi.lowpass(1, pickClickLP * (1 + 0.35*rnd(3)) * (1 - 0.6*muteRaw));
-    bridgeFilter = stringFilter;
+    bridgeFilter = stringFilter : disperse;
     nutFilter = stringFilter;
     toneFilter = fi.lowpass(1, toneKnob); // Passive bass: 1st order LPF
 
@@ -363,7 +397,7 @@ bass(couple) = result, bridgeWave with {
             bridge
             : stringSegment(pickupS)
             : strikePickup(fingerEnergy, transientEnergy) // Controllable
-            : stringSegment(halfPeriodS - pickupS + sampleCorrection)
+            : stringSegment(halfPeriodS - pickupS + sampleCorrection - dispTau(stringFreq)/2)
             : nut
         );
         result = pm.endChain(chain);

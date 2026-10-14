@@ -304,7 +304,8 @@ int main() {
           lo_all = fmin(lo_all, hi); hi_all = fmax(hi_all, hi); }
       check(repeatable, "Loose 0: ten picks of one note are within 0.5 dB of each other, at six places on the neck");
       printf("      (loudest and quietest of those six notes are %.1f dB apart)\n", hi_all - lo_all);
-      check(hi_all - lo_all < 5.0, "the neck is even on the bridge pickup: low E to the 24th fret within 5 dB"); }
+      /* 6, not 5: since 2026-10-14 a fretted note loses a little more than an open string (the fingertip) */
+      check(hi_all - lo_all < 6.0, "the neck is even on the bridge pickup: low E to the 24th fret within 6 dB"); }
     { fresh(); api->set_param(inst, "ring", "100"); int clipped = 0; const int E6[6] = {40, 47, 52, 56, 59, 64};
       for (int rep = 0; rep < 10; rep++) { for (int i = 0; i < 6; i++) midi(0x90, E6[i], 127); size_t m0 = pcm.size(); render_ms(300);
           for (size_t i = m0; i < pcm.size(); i += 2) if (pcm[i] > 32700 || pcm[i] < -32700) clipped++;

@@ -1,0 +1,56 @@
+{
+  "name": "HATCHET New Wave Chug",
+  "version": 1,
+  "chain": {
+    "custom_name": "HATCHET New Wave Chug",
+    "synth": {
+      "module": "hatchet",
+      "config": {
+        "state": {
+          "pickup": 1,
+          "loose": 60,
+          "pickpos": 40,
+          "bright": 70,
+          "tone": 85,
+          "sustain": 100,
+          "strike": 50,
+          "depth": 100,
+          "gain": 0
+        }
+      },
+      "bypassed": 0
+    },
+    "midi_fx": [
+      {
+        "type": "hatchet-player",
+        "params": {
+          "state": {
+            "v": 4,
+            "sty": "New Wave",
+            "pat": "1A Muted 8ths",
+            "mode": 2
+          }
+        }
+      }
+    ],
+    "audio_fx": [
+      {
+        "type": "hatchet-amp",
+        "params": {
+          "state": {
+            "voice": 0,
+            "gain": 45,
+            "bass": 50,
+            "mid": 50,
+            "treble": 50,
+            "presence": 60,
+            "cab": 0,
+            "level": 0,
+            "width": 0
+          }
+        },
+        "bypassed": 0
+      }
+    ]
+  }
+}

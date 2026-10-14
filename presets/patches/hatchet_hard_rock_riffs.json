@@ -1,0 +1,56 @@
+{
+  "name": "HATCHET Hard Rock Riffs",
+  "version": 1,
+  "chain": {
+    "custom_name": "HATCHET Hard Rock Riffs",
+    "synth": {
+      "module": "hatchet",
+      "config": {
+        "state": {
+          "pickup": 5,
+          "loose": 60,
+          "pickpos": 40,
+          "bright": 70,
+          "tone": 85,
+          "sustain": 100,
+          "strike": 50,
+          "depth": 100,
+          "gain": 0
+        }
+      },
+      "bypassed": 0
+    },
+    "midi_fx": [
+      {
+        "type": "hatchet-player",
+        "params": {
+          "state": {
+            "v": 4,
+            "sty": "Hard Rock",
+            "pat": "1A Riff with Rests",
+            "mode": 2
+          }
+        }
+      }
+    ],
+    "audio_fx": [
+      {
+        "type": "hatchet-amp",
+        "params": {
+          "state": {
+            "voice": 2,
+            "gain": 60,
+            "bass": 50,
+            "mid": 50,
+            "treble": 50,
+            "presence": 50,
+            "cab": 0,
+            "level": 0,
+            "width": 0
+          }
+        },
+        "bypassed": 0
+      }
+    ]
+  }
+}

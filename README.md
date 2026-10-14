@@ -28,3 +28,17 @@ scripts/install.sh     # copy to move.local (stock Schwung tree)
 amp and cabinet that will become a separate audio effect module.
 
 GPL-3.0-or-later.
+
+## Presets
+
+`presets/` is a library of 30 Schwung chain patches ("HATCHET Punk Buzzsaw", "HATCHET Thrash
+Machine", …), each setting up the whole guitar in one load: HATCHET (pickup, tone, pick),
+[HATCHET PLAYER](../schwung-hatchet-player) (style and starting pattern) and
+[HATCHET AMP](../schwung-hatchet-amp) (voice, EQ, cabinet, width). Pattern presets start on one
+groove; the style's other grooves and variations are the alternatives on PLAYER's Pattern knob.
+Three are Shape presets, for playing it yourself.
+
+```sh
+python3 presets/gen_presets.py    # presets/patches/hatchet_*.json, checked against PLAYER's library
+scripts/install_presets.sh        # copy to the Move's patch folder (stock and dAVEBOx share it)
+```

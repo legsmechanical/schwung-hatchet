@@ -1,0 +1,56 @@
+{
+  "name": "HATCHET Twin Lead",
+  "version": 1,
+  "chain": {
+    "custom_name": "HATCHET Twin Lead",
+    "synth": {
+      "module": "hatchet",
+      "config": {
+        "state": {
+          "pickup": 7,
+          "loose": 60,
+          "pickpos": 40,
+          "bright": 70,
+          "tone": 85,
+          "sustain": 100,
+          "strike": 50,
+          "depth": 100,
+          "gain": 0
+        }
+      },
+      "bypassed": 0
+    },
+    "midi_fx": [
+      {
+        "type": "hatchet-player",
+        "params": {
+          "state": {
+            "v": 4,
+            "sty": "NWOBHM",
+            "pat": "1A Gallop",
+            "mode": 1
+          }
+        }
+      }
+    ],
+    "audio_fx": [
+      {
+        "type": "hatchet-amp",
+        "params": {
+          "state": {
+            "voice": 3,
+            "gain": 60,
+            "bass": 50,
+            "mid": 60,
+            "treble": 50,
+            "presence": 50,
+            "cab": 0,
+            "level": 0,
+            "width": 0
+          }
+        },
+        "bypassed": 0
+      }
+    ]
+  }
+}

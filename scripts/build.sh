@@ -27,6 +27,8 @@ rm -rf "dist/$ID"; mkdir -p build "dist/$ID"
 ${CROSS_PREFIX}g++ -g -O3 -mcpu=cortex-a72 -ffast-math -shared -fPIC -std=c++14 -Wno-comment \
     src/dsp/amp_plugin.cpp -o build/dsp.so -Isrc/dsp -Isrc/dsp/gx -lm
 cat src/module.json > "dist/$ID/module.json"
-cat build/dsp.so > "dist/$ID/dsp.so"; chmod +x "dist/$ID/dsp.so"
+# Both hosts load an audio effect from audio_fx/<id>/<id>.so, whatever module.json
+# names (synths and MIDI effects are dsp.so).
+cat build/dsp.so > "dist/$ID/$ID.so"; chmod +x "dist/$ID/$ID.so"
 (cd dist && tar -czf "$ID-module.tar.gz" "$ID/")
 ls -la "dist/$ID"

@@ -16,4 +16,5 @@ for f in "dist/$ID/"*; do
     scp -q "$f" "$MOVE_HOST:$DEST/$fn.new"
     ssh "$MOVE_HOST" "mv -f '$DEST/$fn.new' '$DEST/$fn' && chmod a+rw '$DEST/$fn'"
 done
+ssh "$MOVE_HOST" "rm -f '$DEST/dsp.so'"      # the name before 0.2.1, which neither host loads
 echo "=== Installed to $DEST ==="

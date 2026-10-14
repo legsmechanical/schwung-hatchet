@@ -44,6 +44,12 @@ scripts/test.sh      # native audio tests on a HATCHET strum ("calibrate" prints
 scripts/build.sh     # cross-compile in Docker
 scripts/bench.sh     # time it on the Move
 scripts/install.sh   # copy to move.local (stock tree; dAVEBOx reads the same folder)
+```
+
+The library is `hatchet-amp.so`: both hosts load an audio effect from `audio_fx/<id>/<id>.so`
+and ignore module.json's `dsp` (synths and MIDI effects are `dsp.so`).
+
+```sh
 python3 tools/gen_cabs.py <guitarix>/trunk/src/gx_head/engine/gx_cabinet_data.cc   # the cabinet IRs
 ```
 

@@ -24,6 +24,7 @@ int main() {
 
     fresh(); render_ms(100); check(rms(0) < 1e-5, "silent with nothing played");
     for (int i = 0; i < 6; i++) midi(0x90, E[i], 100);
+    render_ms(3);
     char b[64]; api->get_param(inst, "polyphony", b, sizeof b); check(atoi(b) == 6, "an E chord lands on six different strings");
     size_t mark = pcm.size(); render_ms(500); check(rms(mark) > 0.02, "the chord is audible");
     for (int i = 0; i < 6; i++) midi(0x80, E[i], 0);
@@ -32,11 +33,12 @@ int main() {
 
     /* allocation */
     fresh(); hatchet_t *a = (hatchet_t *)inst;
-    midi(0x90, 64, 100); check(a->s[5].note == 64, "E4 goes to the open high string, not the 5th fret of B");
-    midi(0x90, 64, 100); check(held_count(a) == 1, "the same note again re-picks its string");
-    midi(0x90, 65, 100); check(a->s[4].note == 65, "F4 with the high string busy goes to the B string");
-    midi(0x90, 38, 100); check(a->s[0].note == 38, "drop-D low D plays on the low string");
-    midi(0x90, 20, 100); check(held_count(a) == 3, "a note below every string is ignored");
+    api->set_param(inst, "legato", "0");
+    midi(0x90, 64, 100); render_ms(50); check(a->s[5].note == 64, "E4 goes to the open high string, not the 5th fret of B");
+    midi(0x90, 64, 100); render_ms(50); check(held_count(a) == 1, "the same note again re-picks its string");
+    midi(0x90, 65, 100); render_ms(50); check(a->s[4].note == 65, "F4 with the high string busy goes to the B string");
+    midi(0x90, 38, 100); render_ms(50); check(a->s[0].note == 38, "drop-D low D plays on the low string");
+    midi(0x90, 20, 100); render_ms(50); check(held_count(a) == 3, "a note below every string is ignored");
 
     /* every parameter with a zone has to change the SOUND, in the middle of its range too */
     auto base = take(NULL, NULL, E, 6);
@@ -54,6 +56,72 @@ int main() {
       check(diff(base, pcm) > 1e-3, "Loose 60 differs from Loose 0"); }
     { fresh(); api->set_param(inst, "loose", "0"); render_ms(50); midi(0xE0, 0, 0x60); for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(600);
       check(diff(base, pcm) > 1e-3, "pitch bend moves the strings"); }
+
+    /* ---- playing techniques ---- */
+    { /* a chord played at once is strummed: low string first, the strings a few ms apart */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      for (int i = 0; i < 6; i++) midi(0x90, E[i], 100);
+      render_ms(3); uint64_t t[6]; bool ordered = true; uint64_t prev = 0;
+      for (int s = 0; s < 6; s++) { t[s] = h->s[s].ev_active ? h->s[s].ev_at : h->s[s].onset; if (s && t[s] <= prev) ordered = false; prev = t[s]; }
+      double span = (double)(t[5] - t[0]) / 44.1;
+      printf("      (downstroke across six strings takes %.1f ms)\n", span);
+      check(ordered, "a downstrum reaches the strings low to high");
+      check(span > 15 && span < 70, "a strum takes tens of milliseconds, not zero and not a roll");
+      render_ms(400); for (int i = 0; i < 6; i++) midi(0x80, E[i], 0);
+      render_ms(200);
+      for (int i = 0; i < 6; i++) midi(0x90, E[i], 100);
+      render_ms(3); bool up = true; prev = ~0ull;
+      for (int s = 0; s < 6; s++) { uint64_t ts = h->s[s].ev_active ? h->s[s].ev_at : h->s[s].onset; if (s && ts >= prev) up = false; prev = ts; }
+      check(up, "the next chord soon after, with no clock, is an upstrum: high to low");
+      render_ms(400); for (int i = 0; i < 6; i++) midi(0x80, E[i], 0); render_ms(1500);
+      for (int i = 0; i < 6; i++) midi(0x90, E[i], 100);
+      render_ms(3); check(h->s[0].onset < h->s[5].ev_at || (!h->s[5].ev_active && h->s[0].onset < h->s[5].onset), "after a rest the strum starts down again"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "strum", "0"); render_ms(20);
+      for (int i = 0; i < 6; i++) midi(0x90, E[i], 100);
+      render_ms(10); bool same = true; for (int s = 1; s < 6; s++) if (h->s[s].onset != h->s[0].onset) same = false;
+      check(same, "Strum off: a chord sounds all at once"); }
+    { /* a single line played legato is fretted, not picked */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      midi(0x90, 69, 100); render_ms(150); int s = -1; for (int i = 0; i < 6; i++) if (h->s[i].note == 69) s = i;
+      uint64_t first = h->s[s].onset;
+      midi(0x90, 72, 100); render_ms(150);
+      check(h->s[s].note == 72 && h->s[s].onset == first, "a note pressed while the last is held is a hammer-on on the same string");
+      midi(0x80, 72, 0); render_ms(100);
+      check(h->s[s].note == 69 && h->s[s].onset == first, "letting go of it pulls off back to the note still held");
+      midi(0x80, 69, 0); render_ms(50); check(h->s[s].note < 0, "letting go of that releases the string");
+      midi(0x90, 69, 100); render_ms(100); midi(0x80, 69, 0); render_ms(30); midi(0x90, 72, 100); render_ms(50);
+      int picked = 0; for (int i = 0; i < 6; i++) if (h->s[i].note == 72 && h->s[i].onset > first) picked = 1;
+      check(picked, "the same two notes played detached are both picked");
+      midi(0x80, 72, 0); render_ms(300);
+      midi(0x90, 60, 100); midi(0x90, 64, 100); render_ms(150); midi(0x90, 62, 100); render_ms(50);
+      int n62 = 0; for (int i = 0; i < 6; i++) if (h->s[i].note == 62) n62++;
+      int n60 = 0, n64 = 0; for (int i = 0; i < 6; i++) { if (h->s[i].note == 60) n60++; if (h->s[i].note == 64) n64++; }
+      check(n62 == 1 && n60 == 1 && n64 == 1, "with a chord held, a new note is picked on its own string, not hammered");
+      api->set_param(inst, "legato", "0"); midi(0x80, 60, 0); midi(0x80, 64, 0); midi(0x80, 62, 0); render_ms(300);
+      midi(0x90, 69, 100); render_ms(150); midi(0x90, 72, 100); render_ms(50);
+      int both = 0; for (int i = 0; i < 6; i++) if (h->s[i].note == 69 || h->s[i].note == 72) both++;
+      check(both == 2, "Auto Legato off: an overlapping note is picked on another string"); }
+    { /* hand position: after playing up the neck, E4 is fretted on the B string, not the open E */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "legato", "0"); render_ms(20);
+      for (int nt : {69, 71}) { midi(0x90, nt, 100); render_ms(120); midi(0x80, nt, 0); render_ms(30); }
+      midi(0x90, 64, 100); render_ms(50);
+      check(h->s[4].note == 64, "Hand Pos: in fifth position, E4 is the B string's 5th fret");
+      api->set_param(inst, "handpos", "0"); midi(0x80, 64, 0); render_ms(30); midi(0x90, 64, 100); render_ms(50);
+      check(h->s[5].note == 64, "Hand Pos off: E4 is the open high string"); }
+
+    { /* with the transport running, strum direction follows the beat: down on it, up on the "and" */
+      static double beat = 0.0;
+      static host_api_v1_t host; memset(&host, 0, sizeof host); host.sample_rate = 44100;
+      host.get_beat_position = []() -> double { return beat; };
+      move_plugin_init_v2(&host);
+      fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      auto dir = [&](double b) { beat = b; for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(3);
+          uint64_t t0 = h->s[0].ev_active ? h->s[0].ev_at : h->s[0].onset, t5 = h->s[5].ev_active ? h->s[5].ev_at : h->s[5].onset;
+          render_ms(200); for (int i = 0; i < 6; i++) midi(0x80, E[i], 0); render_ms(100); return t5 < t0 ? 1 : 0; };
+      int d0 = dir(4.0), d1 = dir(4.5), d2 = dir(5.0), d3 = dir(5.5), d4 = dir(6.5);
+      check(!d0 && d1 && !d2 && d3, "clock running: down on the beat, up on the and");
+      check(d4, "clock running: two \"and\"s in a row are both upstrokes (the beat decides, not alternation)");
+      move_plugin_init_v2(NULL); }
 
     /* sleeping strings: a free string that has gone quiet is not computed */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; int asleep = 0;

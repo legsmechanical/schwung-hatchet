@@ -58,13 +58,21 @@
           "strike",
           "mute",
           "altpick",
-          "depth"
+          "depth",
+          "strum",
+          "strum_spd",
+          "legato",
+          "handpos"
         ],
         "params": [
           "strike",
           "mute",
           "altpick",
-          "depth"
+          "depth",
+          "strum",
+          "strum_spd",
+          "legato",
+          "handpos"
         ]
       },
       "midi": {

@@ -106,6 +106,18 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define HATCHET_SLEEP_BLOCKS 86
 #define HATCHET_WARMUP_BLOCKS 64      /* ~190 ms of silence per string at create */
 
+/* ---- playing techniques, read from how the notes are played --------------
+ * Nothing here guesses at intent beyond what the timing says: notes that
+ * START TOGETHER are a chord and get strummed; a single line played LEGATO
+ * (the next note pressed before the last is let go) is fretted, not picked.
+ * Palm muting is not inferred at all — it is the Palm Mute switch. */
+#define HATCHET_GROUP_MS    30     /* notes starting this close together are one strum   */
+#define HATCHET_STACK        4     /* fingers down on one string, for pull-offs back      */
+#define HATCHET_INBOX       16     /* note-ons waiting for the next block                 */
+#define HATCHET_HAMMER_MAX   5     /* frets: a legato step this size or less is a hammer  */
+#define HATCHET_SLIDE_MAX   12     /* ... up to this, a slide; beyond it, a new pick      */
+#define HATCHET_HAND_SPAN    4     /* frets a hand covers without moving                  */
+
 /* ======================================================================== *
  *  Parameters
  * ======================================================================== */
@@ -146,6 +158,10 @@ static const param_def_t PARAMS[] = {
     {"mute",     "Palm Mute",   "Articulation_Mute", K_TOGGLE,   0,   1,   0, NULL},
     {"altpick",  "Alt Pick",    NULL,                K_TOGGLE,   0,   1,   1, NULL},
     {"depth",    "Pick Depth",  "Pick_Depth",        K_NUM,      0, 200, 100, "%"},
+    {"strum",    "Strum",       NULL,                K_TOGGLE,   0,   1,   1, NULL},
+    {"strum_spd","Strum Speed", NULL,                K_HOST,     0, 100,  50, "%"},
+    {"legato",   "Auto Legato", NULL,                K_TOGGLE,   0,   1,   1, NULL},
+    {"handpos",  "Hand Pos",    NULL,                K_TOGGLE,   0,   1,   1, NULL},
     {"gain",     "Volume",      NULL,                K_HOST,   -60,   6,   0, "dB"},
     {"pw_range", "Bend Range",  "Midi_PitchWheel_range", K_NUM,  0,  12,   2, "st"},
     {"sens",     "Vel Sens",    NULL,                K_HOST,     0, 100, 100, "%"},
@@ -167,10 +183,22 @@ typedef struct {
     ZoneMap     zones;
     FAUSTFLOAT *zone[HATCHET_PARAM_COUNT];
     FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_trigger, *z_pick_up, *z_pitchwheel, *z_wake;
+    FAUSTFLOAT *z_legato, *z_glide_ms;
     int         note;        /* MIDI note sounding on this string, or -1 when free */
     uint32_t    age;         /* note-on counter value when it was last picked      */
     int         sustained;   /* key is up, the pedal is holding it                 */
     float       pending;     /* velocity waiting for a forced trigger edge, or -1  */
+    /* A pick scheduled for later in time — a strum spreads one chord's picks
+     * over a few milliseconds. Nothing is written to the string until it fires,
+     * or a ringing string would change pitch before the pick reached it. */
+    int         ev_active;
+    uint64_t    ev_at;       /* absolute frame                                     */
+    int         ev_note, ev_up, ev_release;
+    int         ev_release_pending;   /* the key was already up when the pick fired */
+    float       ev_vel;
+    int         keys[HATCHET_STACK];   /* notes held down on this string, last = sounding */
+    int         nkeys;
+    uint64_t    onset;       /* frame its current note was picked                  */
     FAUSTFLOAT *z_rnd[HATCHET_RND];
     int         asleep;      /* not being computed: free, and nothing left ringing */
     int         quiet;       /* consecutive blocks below the sleep threshold       */
@@ -187,6 +215,14 @@ typedef struct {
     int      octave_transpose;
     uint32_t rng;                         /* xorshift state for the per-pick values */
     int      no_sleep;                    /* test hook: compute every string always */
+    uint64_t now;                         /* frames rendered so far                 */
+    int      inbox_note[HATCHET_INBOX];   /* note-ons since the last block          */
+    float    inbox_vel[HATCHET_INBOX];
+    int      inbox_release[HATCHET_INBOX];
+    int      inbox_n;
+    int      group_active, group_up, group_count;
+    uint64_t group_start;
+    int      hand;                        /* lowest fret of the hand's position     */
     char     module_dir[512];
 } hatchet_t;
 
@@ -224,19 +260,39 @@ static int string_can_play(int s, int note) {
     return note >= low && note <= kOpen[s] + HATCHET_FRETS;
 }
 
+static int on(const hatchet_t *a, const char *key) { return a->value[param_index(key)] >= 0.5f; }
+static int ms_to_frames(float ms) { return (int)(ms * (float)MOVE_SAMPLE_RATE / 1000.0f); }
+
+/* How far a fret is from where the hand is. Open strings need no hand. */
+static int hand_cost(const hatchet_t *a, int fret) {
+    if (fret == 0) return 1;
+    if (fret < a->hand) return a->hand - fret;
+    if (fret > a->hand + HATCHET_HAND_SPAN) return fret - (a->hand + HATCHET_HAND_SPAN);
+    return 0;
+}
+static void move_hand(hatchet_t *a, int fret) {
+    if (fret <= 0) return;
+    if (fret < a->hand) a->hand = fret;
+    else if (fret > a->hand + HATCHET_HAND_SPAN) a->hand = fret - HATCHET_HAND_SPAN;
+}
+
 /* The string for a new note, in this order:
  *   1. a string already sounding that exact note (it is re-picked);
- *   2. the free string that plays it at the LOWEST fret — open-position
- *      fingering, which is also the brightest, longest-ringing place for it;
+ *   2. a free string: with Hand Pos on, the one nearest where the hand already
+ *      is, the way a player stays in position; off, the lowest fret (open
+ *      position);
  *   3. nothing free: the string that can play it and was picked longest ago. */
 static int choose_string(const hatchet_t *a, int note) {
-    int best = -1, best_fret = 999;
     for (int s = 0; s < HATCHET_STRINGS; s++)
         if (a->s[s].note == note) return s;
+    int use_hand = on(a, "handpos");
+    int best = -1, best_cost = 1 << 30;
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         if (!string_can_play(s, note) || a->s[s].note >= 0) continue;
         int fret = note - kOpen[s];
-        if (fret < best_fret) { best_fret = fret; best = s; }
+        if (fret < 0) fret = 0;              /* drop D below the low string's nut */
+        int cost = use_hand ? hand_cost(a, fret) * 100 + fret : fret;
+        if (cost < best_cost) { best_cost = cost; best = s; }
     }
     if (best >= 0) return best;
     uint32_t oldest = 0xffffffffu;
@@ -251,51 +307,206 @@ static void string_release(hatchet_string_t *st) {
     if (st->z_gate) *st->z_gate = 0.0f;
     if (st->z_trigger) *st->z_trigger = 0.0f;
     st->pending = -1.0f;
+    st->ev_active = 0;
     st->note = -1;
+    st->nkeys = 0;
     st->sustained = 0;
+}
+
+/* Book a pick: the string is the note's from now, the sound starts at `at`. */
+static void schedule_pick(hatchet_t *a, int s, int note, float vel, int up, uint64_t at) {
+    hatchet_string_t *st = &a->s[s];
+    st->ev_active = 1; st->ev_at = at; st->ev_note = note; st->ev_vel = vel; st->ev_up = up; st->ev_release = 0;
+    st->note = note;
+    st->keys[0] = note; st->nkeys = 1;
+    st->sustained = 0;
+    st->quiet = 0;
+    st->age = ++a->counter;
+    int fret = note - kOpen[s];
+    if (on(a, "handpos")) move_hand(a, fret);
+}
+
+/* The pick itself, at its frame. Faust edge-detects Trigger, so it is dropped
+ * to 0 here and render_block raises it one frame later. */
+static void fire_pick(hatchet_t *a, hatchet_string_t *st) {
+    for (int i = 0; i < HATCHET_RND; i++)
+        if (st->z_rnd[i]) *st->z_rnd[i] = (FAUSTFLOAT)rnd_bipolar(a);
+    if (st->z_pick_up)  *st->z_pick_up  = st->ev_up ? 1.0f : 0.0f;
+    if (st->z_legato)   *st->z_legato   = 0.0f;
+    if (st->z_trigger)  *st->z_trigger  = 0.0f;
+    if (st->z_gate)     *st->z_gate     = 1.0f;
+    if (st->z_gain)     *st->z_gain     = (FAUSTFLOAT)st->ev_vel;
+    if (st->z_key)      *st->z_key      = (FAUSTFLOAT)st->ev_note;
+    st->pending = st->ev_vel;
+    st->onset = st->ev_at;
+    st->ev_active = 0;
+    st->ev_release_pending = st->ev_release;
+}
+
+/* Fret a new note on a string that is already sounding, without picking it:
+ * a hammer-on, pull-off or slide. The string model knocks the string on a
+ * re-fret under Legato, and glides the pitch over `glide_ms`. */
+static void refret(hatchet_t *a, int s, int note) {
+    hatchet_string_t *st = &a->s[s];
+    int interval = abs(note - st->note);
+    float glide_ms = (interval <= HATCHET_HAMMER_MAX) ? 3.0f : 30.0f + 12.0f * (float)interval;
+    if (st->z_legato)   *st->z_legato   = 1.0f;
+    if (st->z_glide_ms) *st->z_glide_ms = (FAUSTFLOAT)glide_ms;
+    if (st->z_key)      *st->z_key      = (FAUSTFLOAT)note;
+    st->note = note;
+    if (on(a, "handpos")) move_hand(a, note - kOpen[s]);
+}
+
+/* A single new note, played while exactly one other note is held and was not
+ * part of a chord: that is a legato line, and the new note is fretted on the
+ * same string if the string can reach it. Returns the string, or -1. */
+static int legato_string(const hatchet_t *a, int note) {
+    if (!on(a, "legato")) return -1;
+    int held = -1;
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
+        const hatchet_string_t *st = &a->s[s];
+        if (st->nkeys == 0 || st->sustained) continue;
+        if (held >= 0) return -1;                       /* two held: a chord, not a line */
+        held = s;
+    }
+    if (held < 0) return -1;
+    const hatchet_string_t *st = &a->s[held];
+    if (st->ev_active || st->nkeys >= HATCHET_STACK) return -1;
+    if (a->now - st->onset < (uint64_t)ms_to_frames(HATCHET_GROUP_MS)) return -1;
+    int interval = abs(note - st->note);
+    if (interval == 0 || interval > HATCHET_SLIDE_MAX || !string_can_play(held, note)) return -1;
+    return held;
+}
+
+/* Which way a strum goes. With the transport running it follows the beat the
+ * way a strumming hand does — down on the beat, up on the "and" — and with it
+ * stopped it alternates while you keep playing and starts down after a rest. */
+static int strum_up(hatchet_t *a) {
+    double bp = (g_host && g_host->get_beat_position) ? g_host->get_beat_position() : -1.0;
+    int up;
+    if (bp >= 0.0) up = fmod(bp * 2.0 + 0.25, 2.0) >= 1.0;
+    else up = a->next_up;
+    a->next_up = !up;
+    return up;
+}
+
+/* Gap between strings in a strum: faster when hit harder, like a real one. */
+static float strum_gap_ms(const hatchet_t *a, float vel, int up) {
+    float speed = powf(2.0f, (50.0f - a->value[param_index("strum_spd")]) / 50.0f);   /* 0 -> x2, 100 -> x0.5 */
+    float gap = 12.0f - 8.0f * clampf((vel - 0.3f) / 0.7f, 0.0f, 1.0f);
+    return gap * speed * (up ? 0.8f : 1.0f);
+}
+
+/* Everything that arrived since the last block, all at the same instant. */
+static void process_inbox(hatchet_t *a) {
+    int n = a->inbox_n;
+    if (n == 0) return;
+    a->inbox_n = 0;
+
+    int strum = on(a, "strum");
+    uint64_t window = (uint64_t)ms_to_frames(HATCHET_GROUP_MS);
+    int in_group = a->group_active && (a->now - a->group_start) <= window;
+
+    /* One note, on its own: a pick, or a legato step. */
+    if (n == 1 && !in_group) {
+        int note = a->inbox_note[0];
+        int s = legato_string(a, note);
+        if (s >= 0) {
+            hatchet_string_t *st = &a->s[s];
+            st->keys[st->nkeys++] = note;
+            refret(a, s, note);
+            if (a->inbox_release[0]) {                    /* pressed and let go in one block */
+                st->nkeys--; refret(a, s, st->keys[st->nkeys - 1]);
+            }
+            return;
+        }
+        s = choose_string(a, note);
+        if (s < 0) return;
+        int up = on(a, "altpick") && a->next_up;
+        a->next_up = on(a, "altpick") ? !a->next_up : 0;
+        schedule_pick(a, s, note, a->inbox_vel[0], up, a->now);
+        a->s[s].ev_release = a->inbox_release[0];
+        a->group_active = 1; a->group_start = a->now; a->group_count = 1; a->group_up = up;
+        return;
+    }
+
+    /* Two or more starting together, or more arriving into a strum already
+     * under way: one chord. Strings are chosen lowest note first. */
+    if (!in_group) {
+        a->group_active = 1; a->group_start = a->now; a->group_count = 0;
+        a->group_up = strum ? strum_up(a) : 0;
+    }
+    int order[HATCHET_INBOX];
+    for (int i = 0; i < n; i++) order[i] = i;
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && a->inbox_note[order[j]] < a->inbox_note[order[j - 1]]; j--) {
+            int t = order[j]; order[j] = order[j - 1]; order[j - 1] = t;
+        }
+    int strings[HATCHET_INBOX], notes[HATCHET_INBOX], rel[HATCHET_INBOX], m = 0;
+    float vels[HATCHET_INBOX];
+    for (int k = 0; k < n; k++) {
+        int i = order[k];
+        int s = choose_string(a, a->inbox_note[i]);
+        if (s < 0) continue;
+        a->s[s].note = a->inbox_note[i];                  /* claim it before the next one chooses */
+        strings[m] = s; notes[m] = a->inbox_note[i]; vels[m] = a->inbox_vel[i]; rel[m] = a->inbox_release[i]; m++;
+    }
+    /* A downstroke meets the low strings first, an upstroke the high ones. */
+    for (int i = 1; i < m; i++)
+        for (int j = i; j > 0; j--) {
+            int swap = a->group_up ? strings[j] > strings[j - 1] : strings[j] < strings[j - 1];
+            if (!swap) break;
+            int ts = strings[j]; strings[j] = strings[j - 1]; strings[j - 1] = ts;
+            int tn = notes[j];   notes[j] = notes[j - 1];     notes[j - 1] = tn;
+            float tv = vels[j];  vels[j] = vels[j - 1];       vels[j - 1] = tv;
+            int tr = rel[j];     rel[j] = rel[j - 1];         rel[j - 1] = tr;
+        }
+    for (int k = 0; k < m; k++) {
+        float vel = a->group_up ? vels[k] * 0.85f : vels[k];   /* an upstroke is lighter */
+        uint64_t at = a->now;
+        if (strum) {
+            uint64_t slot = a->group_start + (uint64_t)((float)(a->group_count + k) * (float)ms_to_frames(strum_gap_ms(a, vel, a->group_up)));
+            if (slot > at) at = slot;
+        }
+        a->s[strings[k]].note = -1;                        /* schedule_pick re-claims it */
+        schedule_pick(a, strings[k], notes[k], vel, a->group_up, at);
+        a->s[strings[k]].ev_release = rel[k];
+    }
+    a->group_count += m;
 }
 
 static void note_on(hatchet_t *a, int note, float velocity) {
-    int s = choose_string(a, note);
-    if (s < 0) return;                       /* outside every string's range */
-    hatchet_string_t *st = &a->s[s];
-
-    int alt = a->value[param_index("altpick")] >= 0.5f;
-    if (st->z_pick_up) *st->z_pick_up = (alt && a->next_up) ? 1.0f : 0.0f;
-    a->next_up = alt ? !a->next_up : 0;
-
-    /* Faust edge-detects Trigger, so a string that is already ringing needs
-     * the zone dropped to 0 for one frame before the new velocity goes in.
-     * render_block does that: it costs a sample of delay on the pick, not a
-     * sample of audio. */
-    for (int i = 0; i < HATCHET_RND; i++)
-        if (st->z_rnd[i]) *st->z_rnd[i] = (FAUSTFLOAT)rnd_bipolar(a);
-    /* `asleep` is left for render_block to clear: waking is where the
-     * smoothers are snapped, and clearing it here skipped that for exactly the
-     * case it exists for — the first pick came out up to 7 dB low while the
-     * pitch glided in from wherever the string had last been. */
-    st->quiet = 0;
-    if (st->z_trigger) *st->z_trigger = 0.0f;
-    st->pending = velocity;
-    if (st->z_gate) *st->z_gate = 1.0f;
-    if (st->z_gain) *st->z_gain = (FAUSTFLOAT)velocity;
-    if (st->z_key)  *st->z_key  = (FAUSTFLOAT)note;
-    st->note = note;
-    st->sustained = 0;
-    st->age = ++a->counter;
+    if (a->inbox_n >= HATCHET_INBOX) return;
+    a->inbox_note[a->inbox_n] = note;
+    a->inbox_vel[a->inbox_n] = velocity;
+    a->inbox_release[a->inbox_n] = 0;
+    a->inbox_n++;
 }
 
 static void note_off(hatchet_t *a, int note) {
+    for (int i = 0; i < a->inbox_n; i++)                  /* not yet played: play it short */
+        if (a->inbox_note[i] == note) { a->inbox_release[i] = 1; return; }
     for (int s = 0; s < HATCHET_STRINGS; s++) {
-        if (a->s[s].note != note) continue;
-        if (a->sustain_pedal) a->s[s].sustained = 1;
-        else string_release(&a->s[s]);
+        hatchet_string_t *st = &a->s[s];
+        int k = -1;
+        for (int i = 0; i < st->nkeys; i++) if (st->keys[i] == note) k = i;
+        if (k < 0) continue;
+        if (st->ev_active && st->ev_note == note) { st->ev_release = 1; continue; }
+        int was_top = (k == st->nkeys - 1);
+        for (int i = k; i < st->nkeys - 1; i++) st->keys[i] = st->keys[i + 1];
+        st->nkeys--;
+        if (!was_top) continue;                            /* a finger lifted behind the sounding one */
+        if (st->nkeys > 0) { refret(a, s, st->keys[st->nkeys - 1]); continue; }   /* pull-off back */
+        if (a->sustain_pedal) st->sustained = 1;
+        else string_release(st);
     }
 }
 
 static void all_notes_off(hatchet_t *a) {
     for (int s = 0; s < HATCHET_STRINGS; s++) string_release(&a->s[s]);
     a->sustain_pedal = 0;
+    a->inbox_n = 0;
+    a->group_active = 0;
 }
 
 /* ======================================================================== *
@@ -310,8 +521,8 @@ static const char *kUiHierarchy =
      "{\"level\":\"picking\",\"label\":\"Picking\"},"
      "{\"level\":\"midi\",\"label\":\"MIDI\"}"
    "]},"
- "\"picking\":{\"name\":\"Picking\",\"knobs\":[\"strike\",\"mute\",\"altpick\",\"depth\"],"
-   "\"params\":[\"strike\",\"mute\",\"altpick\",\"depth\"]},"
+ "\"picking\":{\"name\":\"Picking\",\"knobs\":[\"strike\",\"mute\",\"altpick\",\"depth\",\"strum\",\"strum_spd\",\"legato\",\"handpos\"],"
+   "\"params\":[\"strike\",\"mute\",\"altpick\",\"depth\",\"strum\",\"strum_spd\",\"legato\",\"handpos\"]},"
  "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\"],"
    "\"params\":[\"pw_range\",\"sens\"]}"
 "}}";
@@ -387,6 +598,10 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
     a->octave_transpose = 0;
     a->rng = 0x9E3779B9u;
     a->no_sleep = 0;
+    a->now = 0;
+    a->inbox_n = 0;
+    a->group_active = 0; a->group_up = 0; a->group_count = 0; a->group_start = 0;
+    a->hand = 0;
     a->module_dir[0] = '\0';
     if (module_dir) strncpy(a->module_dir, module_dir, sizeof(a->module_dir) - 1);
 
@@ -405,6 +620,9 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
         st->z_pick_up    = st->zones.find("Pick_Up");
         st->z_pitchwheel = st->zones.find("PitchWheel");
         st->z_wake       = st->zones.find("WakeUp");
+        st->z_legato     = st->zones.find("Articulation_Legato");
+        st->z_glide_ms   = st->zones.find("Glide_Time");
+        st->ev_active = 0; st->nkeys = 0; st->onset = 0; st->ev_release_pending = 0;
         st->note = -1;
         st->age = 0;
         st->sustained = 0;
@@ -561,6 +779,7 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
     DENORMALS_OFF();
 
     int sr = (g_host && g_host->sample_rate > 0) ? g_host->sample_rate : MOVE_SAMPLE_RATE;
+    process_inbox(a);
     if (held_count(a) > 0) {
         a->idle_frames = 0;
     } else {
@@ -597,7 +816,7 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
                 float d = fabsf(cin[i]); if (d > drive) drive = d;
             }
             if (st->asleep && !a->no_sleep) {
-                if (st->note < 0 && !(ring_up && drive > HATCHET_SLEEP_LEVEL)) {
+                if (st->note < 0 && !st->ev_active && !(ring_up && drive > HATCHET_SLEEP_LEVEL)) {
                     memset(st->prev, 0, sizeof(st->prev));
                     continue;
                 }
@@ -621,17 +840,23 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
                 }
             }
 
-            int head = 0;
-            if (st->pending >= 0.0f) {       /* one frame with Trigger at 0 forces the edge */
-                FAUSTFLOAT *in[1] = {cin}, *out[2] = {tmp, junk};
-                st->dsp.compute(1, in, out);
-                head = 1;
-                if (st->z_trigger) *st->z_trigger = (FAUSTFLOAT)st->pending;
-                st->pending = -1.0f;
-            }
-            if (n > head) {
-                FAUSTFLOAT *in[1] = {cin + head}, *out[2] = {tmp + head, junk};
-                st->dsp.compute(n - head, in, out);
+            /* Render in up to three runs: up to a scheduled pick, the one frame
+             * with Trigger at 0 that makes its edge, and the rest. */
+            int pos = 0;
+            while (pos < n) {
+                if (st->ev_active && st->ev_at <= a->now + (uint64_t)pos) fire_pick(a, st);
+                int end = n;
+                if (st->ev_active && st->ev_at < a->now + (uint64_t)n) end = (int)(st->ev_at - a->now);
+                if (st->pending >= 0.0f) end = pos + 1;
+                if (end <= pos) end = pos + 1;
+                FAUSTFLOAT *in[1] = {cin + pos}, *out[2] = {tmp + pos, junk};
+                st->dsp.compute(end - pos, in, out);
+                if (st->pending >= 0.0f) {
+                    if (st->z_trigger) *st->z_trigger = (FAUSTFLOAT)st->pending;
+                    st->pending = -1.0f;
+                    if (st->ev_release_pending) { st->ev_release_pending = 0; if (st->nkeys <= 1) string_release(st); }
+                }
+                pos = end;
             }
             float peak = 0.0f;
             for (int i = 0; i < n; i++) {
@@ -654,6 +879,7 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
             out_lr[(done + i) * 2 + 1] = q;
         }
         done += n;
+        a->now += (uint64_t)n;
     }
     DENORMALS_RESTORE();
 }

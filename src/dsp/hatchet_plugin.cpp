@@ -139,7 +139,12 @@ static const char *kPickupOpts[] = {
 static const char *kStrokeOpts[]   = {"Alternate", "Down Only", "Beat 8ths", "Beat 16ths"};
 static const char *kStrumRngOpts[] = {"All", "Low 3", "High 4"};
 static const char *kUpRngOpts[]    = {"All", "High 3"};
-static const char *kVoicingOpts[]  = {"As Played", "Power 5", "Power 8", "Octave"};
+static const char *kVoicingOpts[]  = {"As Played", "Power 5", "Power 8", "Octave", "3rds", "6ths"};
+static const char *kKeyOpts[]      = {"Off", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static const char *kScaleOpts[]    = {"Major", "Minor", "Dorian", "Mixolydian", "Phrygian", "Harm Minor"};
+static const int   kScaleSteps[6][7] = {
+    {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10},
+    {0, 2, 4, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11}};
 static const char *kMuteRuleOpts[] = {"None", "Soft Muted", "Low Muted"};
 static const char *kChokeOnOpts[]  = {"All", "Chords", "Upstrokes"};
 static const char *kPositionOpts[] = {"Open", "Up Neck"};
@@ -150,42 +155,42 @@ static const char *kPositionOpts[] = {"Open", "Up Neck"};
  * Every style starts from kStyleBase, so switching style resets what the last
  * one set. "Custom" writes nothing. */
 static const char *kStyleBase =
-    "ring=0 stroke=0 strum=1 strum_spd=50 strum_rng=0 up_rng=0 roll=0 voicing=0 voice_blw=127 "
+    "ring=0 stroke=0 strum=1 strum_spd=50 strum_rng=0 up_rng=0 roll=0 voicing=0 voicing_hi=0 voice_split=60 lift=0 drones=0 "
     "mute_dep=70 mute_rule=0 accent=100 split=52 ghost=0 ghost_vel=55 choke=0 choke_on=0 "
     "legato=1 handpos=1 position=0 vib=0 vib_rate=5 vib_dly=300";
 static const struct { const char *name, *set; } kStyles[] = {
     {"Natural",        ""},
     {"Literal",        "stroke=1 strum=0 legato=0 handpos=0"},
     /* punk */
-    {"Punk",           "stroke=1 strum_spd=85 strum_rng=1 voicing=2 voice_blw=60 mute_rule=1 accent=96 mute_dep=75 legato=0"},
-    {"Hardcore",       "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_blw=60 mute_rule=1 accent=108 mute_dep=85 legato=0"},
-    {"Pop-Punk",       "stroke=3 strum_spd=75 voicing=2 voice_blw=60 mute_rule=1 accent=90 mute_dep=60 legato=0"},
+    {"Punk",           "stroke=1 strum_spd=85 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=96 mute_dep=75 legato=0"},
+    {"Hardcore",       "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=108 mute_dep=85 legato=0"},
+    {"Pop-Punk",       "stroke=3 strum_spd=75 voicing=2 voice_split=60 mute_rule=1 accent=90 mute_dep=60 legato=0"},
     /* post-punk */
-    {"Angular",        "stroke=3 strum_rng=2 position=1 voicing=3 voice_blw=72 choke=80 choke_on=1 ghost=1 ghost_vel=60 legato=0"},
-    {"Atmospheric",    "stroke=2 roll=35 ring=70 position=1 voicing=3 voice_blw=76 vib=15 vib_dly=400"},
+    {"Angular",        "stroke=3 strum_rng=2 position=1 voicing=3 voice_split=72 choke=80 choke_on=1 ghost=1 ghost_vel=60 legato=0"},
+    {"Atmospheric",    "stroke=2 roll=35 ring=70 position=1 voicing=3 voice_split=76 vib=15 vib_dly=400 drones=1"},
     /* new wave */
-    {"New Wave",       "stroke=2 strum_spd=70 strum_rng=2 mute_rule=1 accent=95 mute_dep=55 position=1"},
-    {"Skank",          "stroke=2 strum_rng=2 up_rng=1 choke=90 position=1"},
-    {"Nervous",        "stroke=3 strum_spd=80 strum_rng=2 ghost=1 ghost_vel=65 choke=60 choke_on=1 position=1"},
+    {"New Wave",       "stroke=2 strum_spd=70 strum_rng=2 mute_rule=1 accent=95 mute_dep=55 position=1 lift=1"},
+    {"Skank",          "stroke=2 strum_rng=2 up_rng=1 choke=90 position=1 lift=1"},
+    {"Nervous",        "stroke=3 strum_spd=80 strum_rng=2 ghost=1 ghost_vel=65 choke=60 choke_on=1 position=1 lift=1"},
     /* goth */
-    {"Goth",           "stroke=3 roll=12 ring=80 position=1 vib=10"},
-    {"Ethereal",       "stroke=2 roll=60 ring=100 position=1 vib=20 vib_dly=500"},
+    {"Goth",           "stroke=3 roll=12 ring=80 position=1 vib=10 drones=1"},
+    {"Ethereal",       "stroke=2 roll=60 ring=100 position=1 vib=20 vib_dly=500 drones=1"},
     /* indie */
-    {"Jangle",         "stroke=3 roll=25 ring=60 strum_spd=55"},
-    {"Garage",         "stroke=2 strum_spd=75 voicing=1 voice_blw=72 mute_rule=1 accent=100 mute_dep=50 legato=0"},
+    {"Jangle",         "stroke=3 roll=25 ring=60 strum_spd=55 drones=1"},
+    {"Garage",         "stroke=2 strum_spd=75 voicing=1 voice_split=72 mute_rule=1 accent=100 mute_dep=50 legato=0"},
     {"Loud-Quiet",     "stroke=2 strum_spd=70 mute_rule=1 accent=85 mute_dep=90"},
     /* classic metal */
-    {"NWOBHM",         "stroke=0 strum_spd=85 strum_rng=1 voicing=1 voice_blw=55 mute_rule=2 split=55 accent=100 mute_dep=80 vib=35 vib_rate=6 vib_dly=250"},
-    {"Doom",           "stroke=1 strum_spd=60 strum_rng=1 voicing=2 voice_blw=57 ring=40 vib=40 vib_dly=300"},
-    {"Speed Metal",    "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_blw=57 mute_rule=2 split=55 accent=95 mute_dep=70 vib=30"},
+    {"NWOBHM",         "stroke=0 strum_spd=85 strum_rng=1 voicing=1 voice_split=55 mute_rule=2 split=55 accent=100 mute_dep=80 vib=35 vib_rate=6 vib_dly=250 voicing_hi=4"},
+    {"Doom",           "stroke=1 strum_spd=60 strum_rng=1 voicing=2 voice_split=57 ring=40 vib=40 vib_dly=300"},
+    {"Speed Metal",    "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=55 accent=95 mute_dep=70 vib=30"},
     /* soul */
-    {"Stax",           "stroke=3 strum_rng=2 choke=110 choke_on=1 position=1 vib=12 vib_dly=350"},
-    {"Motown",         "stroke=3 strum_spd=85 strum_rng=2 choke=70 choke_on=1 position=1"},
-    {"Chicken Scratch","stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=75 choke=50 position=1"},
+    {"Stax",           "stroke=3 strum_rng=2 choke=110 choke_on=1 position=1 vib=12 vib_dly=350 voicing_hi=5 voice_split=60"},
+    {"Motown",         "stroke=3 strum_spd=85 strum_rng=2 choke=70 choke_on=1 position=1 lift=1"},
+    {"Chicken Scratch","stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=75 choke=50 position=1 lift=1"},
     /* hard rock */
-    {"Hard Rock",      "stroke=0 strum_spd=70 voicing=2 voice_blw=55 ring=35 vib=25 vib_rate=6"},
-    {"Arena",          "stroke=2 strum_spd=50 voicing=2 voice_blw=55 ring=60 vib=30"},
-    {"Shred-lite",     "stroke=0 voicing=2 voice_blw=52 position=1 vib=40 vib_rate=7 vib_dly=200"},
+    {"Hard Rock",      "stroke=0 strum_spd=70 voicing=2 voice_split=55 ring=35 vib=25 vib_rate=6"},
+    {"Arena",          "stroke=2 strum_spd=50 voicing=2 voice_split=55 ring=60 vib=30"},
+    {"Shred-lite",     "stroke=0 voicing=2 voice_split=52 position=1 vib=40 vib_rate=7 vib_dly=200"},
     {"Custom",         NULL},
 };
 #define HATCHET_STYLES ((int)(sizeof(kStyles) / sizeof(kStyles[0])))
@@ -197,7 +202,10 @@ static const struct { const char *key; const char *const *opts; int n; } kEnums[
     {"stroke",    kStrokeOpts,   4},
     {"strum_rng", kStrumRngOpts, 3},
     {"up_rng",    kUpRngOpts,    2},
-    {"voicing",   kVoicingOpts,  4},
+    {"voicing",   kVoicingOpts,  6},
+    {"voicing_hi",kVoicingOpts,  6},
+    {"key",       kKeyOpts,      13},
+    {"scale",     kScaleOpts,    6},
     {"mute_rule", kMuteRuleOpts, 3},
     {"choke_on",  kChokeOnOpts,  3},
     {"position",  kPositionOpts, 2},
@@ -241,8 +249,11 @@ static const param_def_t PARAMS[] = {
     {"strum_rng","Strum Range", NULL,                K_ENUM,     0,   2,   0, NULL},
     {"up_rng",   "Up Range",    NULL,                K_ENUM,     0,   1,   0, NULL},
     {"roll",     "Roll",        NULL,                K_HOST,     0, 150,   0, "ms"},
-    {"voicing",  "Voicing",     NULL,                K_ENUM,     0,   3,   0, NULL},
-    {"voice_blw","Voice Below", NULL,                K_HOST,     0, 127, 127, NULL},
+    {"voicing",  "Low Voicing", NULL,                K_ENUM,     0,   5,   0, NULL},
+    {"voicing_hi","High Voicing",NULL,               K_ENUM,     0,   5,   0, NULL},
+    {"voice_split","Voice Split",NULL,               K_HOST,     0, 127,  60, NULL},
+    {"lift",     "Lift Chords", NULL,                K_TOGGLE,   0,   1,   0, NULL},
+    {"drones",   "Drones",      NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"mute",     "Palm Mute",   NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"mute_dep", "Mute Depth",  NULL,                K_HOST,     0, 100,  70, "%"},
     {"mute_rule","Mute Rule",   NULL,                K_ENUM,     0,   2,   0, NULL},
@@ -259,6 +270,9 @@ static const param_def_t PARAMS[] = {
     {"vib",      "Vibrato",     NULL,                K_HOST,     0, 100,   0, "%"},
     {"vib_rate", "Vib Rate",    NULL,                K_HOST,     2,   9,   5, "Hz"},
     {"vib_dly",  "Vib Delay",   NULL,                K_HOST,     0, 1000, 300, "ms"},
+    /* the song */
+    {"key",      "Key",         NULL,                K_ENUM,     0,  12,   0, NULL},
+    {"scale",    "Scale",       NULL,                K_ENUM,     0,   5,   0, NULL},
     /* MIDI */
     {"pw_range", "Bend Range",  "Midi_PitchWheel_range", K_NUM,  0,  12,   2, "st"},
     {"sens",     "Vel Sens",    NULL,                K_HOST,     0, 100, 100, "%"},
@@ -286,6 +300,7 @@ typedef struct {
     float       rule_dead;   /* ... or a ghost (fret-hand mute)                    */
     float       ev_mute, ev_dead;
     int         ev_chord;    /* the pick is part of a strum                        */
+    int         derived_of;  /* played note this one was ADDED for (voicing, drone), or -1 */
     int         note;        /* MIDI note sounding on this string, or -1 when free */
     uint32_t    age;         /* note-on counter value when it was last picked      */
     int         sustained;   /* key is up, the pedal is holding it                 */
@@ -327,8 +342,9 @@ typedef struct {
     int      hand;                        /* lowest fret of the hand's position     */
     float    bend;                        /* pitch wheel, -1..1                     */
     float    vib_phase;
-    int      derived[128][2];             /* notes a Voicing added under a played one */
+    int      derived[128][6];             /* notes a Voicing or Drones added for a played one */
     int      nderived[128];
+    int      lifted[128];                 /* the note Lift Chords moved a played one to, or -1 */
     char     module_dir[512];
 } hatchet_t;
 
@@ -469,6 +485,7 @@ static void string_release(hatchet_string_t *st) {
     st->sustained = 0;
     st->rule_mute = 0.0f;
     st->rule_dead = 0.0f;
+    st->derived_of = -1;
 }
 
 /* Book a pick: the string is the note's from now, the sound starts at `at`. */
@@ -484,6 +501,7 @@ static void schedule_pick(hatchet_t *a, int s, int note, float vel, int up, uint
     st->ev_dead = (on(a, "ghost") && v127 < (int)val(a, "ghost_vel")) ? 1.0f : 0.0f;
     st->ev_chord = 0;
     st->note = note;
+    st->derived_of = -1;
     st->keys[0] = note; st->nkeys = 1;
     st->sustained = 0;
     st->quiet = 0;
@@ -538,7 +556,7 @@ static int legato_string(const hatchet_t *a, int note) {
     int held = -1;
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         const hatchet_string_t *st = &a->s[s];
-        if (st->nkeys == 0 || st->sustained) continue;
+        if (st->nkeys == 0 || st->sustained || st->derived_of >= 0) continue;   /* added notes ride along */
         if (held >= 0) return -1;                       /* two held: a chord, not a line */
         held = s;
     }
@@ -578,6 +596,74 @@ static float strum_gap_ms(const hatchet_t *a, float vel, int up) {
     return fmaxf(gap, val(a, "roll"));          /* Roll: a slow, arpeggiated strum */
 }
 
+static int floordiv(int x, int d) { return x >= 0 ? x / d : -((-x + d - 1) / d); }
+
+/* `steps` scale degrees away from `note` in the song's key (+2 is a third up,
+ * -5 a sixth down). A note outside the scale keeps its chromatic offset. With
+ * no key set: the parallel intervals a player reaches for without thinking —
+ * a major third up, a minor sixth down. */
+static int diatonic(const hatchet_t *a, int note, int steps) {
+    int key = (int)val(a, "key");
+    if (key == 0) return note + (steps == 2 ? 4 : steps == -5 ? -8 : 0);
+    const int *sc = kScaleSteps[(int)val(a, "scale")];
+    int rel = note - (key - 1);
+    int oct = floordiv(rel, 12), pc = rel - oct * 12, d = 0;
+    for (int i = 0; i < 7; i++) if (sc[i] <= pc) d = i;
+    int t = d + steps, toct = floordiv(t, 7);
+    return (key - 1) + (oct + toct) * 12 + sc[t - toct * 7] + (pc - sc[d]);
+}
+
+/* What a guitarist in the style frets for ONE played note: below Voice Split
+ * the Low Voicing, at or above it the High Voicing. */
+static int voice_notes(const hatchet_t *a, int note, int out[3]) {
+    int v = (note < (int)val(a, "voice_split")) ? (int)val(a, "voicing") : (int)val(a, "voicing_hi");
+    int add[3], n = 0, m = 0;
+    if (v == 1) add[n++] = note + 7;
+    if (v == 2) { add[n++] = note + 7; add[n++] = note + 12; }
+    if (v == 3) add[n++] = note + 12;
+    if (v == 4) add[n++] = diatonic(a, note, 2);
+    if (v == 5) add[n++] = diatonic(a, note, -5);
+    for (int i = 0; i < n; i++)
+        if (add[i] != note && add[i] >= HATCHET_MIN_NOTE && add[i] <= HATCHET_MAX_NOTE) out[m++] = add[i];
+    return m;
+}
+
+typedef struct { int note; float vel; int rel; int src; int string; } entry_t;
+static void note_off(hatchet_t *a, int note);
+
+/* A played note with its voicing, moved as a hand moves: the played string and
+ * the strings carrying its added notes are re-fretted together, so a
+ * harmonized line can still hammer and pull off. Returns 1 if it did. */
+static int legato_linked(hatchet_t *a, int note, const int *d, int nd, int release) {
+    int s = legato_string(a, note);
+    if (s < 0) return 0;
+    hatchet_string_t *st = &a->s[s];
+    int old = st->note;
+    int ds[6], nds = 0;
+    for (int t = 0; t < HATCHET_STRINGS && nds < 6; t++)
+        if (a->s[t].derived_of == old && a->s[t].nkeys > 0) ds[nds++] = t;
+    if (nds != nd) return 0;
+    for (int i = 1; i < nds; i++) for (int j = i; j > 0 && a->s[ds[j]].note < a->s[ds[j - 1]].note; j--) { int x = ds[j]; ds[j] = ds[j - 1]; ds[j - 1] = x; }
+    int dd[3]; for (int i = 0; i < nd; i++) dd[i] = d[i];
+    for (int i = 1; i < nd; i++) for (int j = i; j > 0 && dd[j] < dd[j - 1]; j--) { int x = dd[j]; dd[j] = dd[j - 1]; dd[j - 1] = x; }
+    for (int i = 0; i < nd; i++) {
+        hatchet_string_t *t = &a->s[ds[i]];
+        if (!string_can_play(ds[i], dd[i]) || abs(dd[i] - t->note) > HATCHET_SLIDE_MAX || t->nkeys >= HATCHET_STACK) return 0;
+    }
+    st->keys[st->nkeys++] = note;
+    refret(a, s, note);
+    a->nderived[note] = 0;
+    for (int i = 0; i < nd; i++) {
+        hatchet_string_t *t = &a->s[ds[i]];
+        t->keys[t->nkeys++] = dd[i];
+        refret(a, ds[i], dd[i]);
+        t->derived_of = note;
+        a->derived[note][a->nderived[note]++] = dd[i];
+    }
+    if (release) note_off(a, note);                   /* pressed and let go in one block */
+    return 1;
+}
+
 /* Everything that arrived since the last block, all at the same instant. */
 static void process_inbox(hatchet_t *a) {
     int n = a->inbox_n;
@@ -588,78 +674,105 @@ static void process_inbox(hatchet_t *a) {
     uint64_t window = (uint64_t)ms_to_frames(HATCHET_GROUP_MS);
     int in_group = a->group_active && (a->now - a->group_start) <= window;
 
-    /* One note, on its own: a pick, or a legato step. */
+    entry_t e[HATCHET_INBOX + HATCHET_STRINGS];
+    int ne = 0;
+    for (int i = 0; i < n; i++) e[ne++] = (entry_t){a->inbox_note[i], a->inbox_vel[i], a->inbox_release[i], -1, -1};
+
+    /* One note, on its own: voiced as the style frets it, then a pick, or a
+     * legato step that carries its voicing along. */
     if (n == 1 && !in_group) {
-        int note = a->inbox_note[0];
-        int s = legato_string(a, note);
-        if (s >= 0) {
-            hatchet_string_t *st = &a->s[s];
-            st->keys[st->nkeys++] = note;
-            refret(a, s, note);
-            if (a->inbox_release[0]) {                    /* pressed and let go in one block */
-                st->nkeys--; refret(a, s, st->keys[st->nkeys - 1]);
+        int note = e[0].note, d[3];
+        int nd = voice_notes(a, note, d);
+        if (nd == 0) {
+            int s = legato_string(a, note);
+            if (s >= 0) {
+                hatchet_string_t *st = &a->s[s];
+                st->keys[st->nkeys++] = note;
+                refret(a, s, note);
+                if (e[0].rel) { st->nkeys--; refret(a, s, st->keys[st->nkeys - 1]); }
+                return;
             }
+            s = choose_string(a, note);
+            if (s < 0) return;
+            int up = stroke_up(a, 0);
+            schedule_pick(a, s, note, e[0].vel, up, a->now);
+            a->s[s].ev_release = e[0].rel;
+            a->group_active = 1; a->group_start = a->now; a->group_count = 1; a->group_up = up;
             return;
         }
-        s = choose_string(a, note);
-        if (s < 0) return;
-        int up = stroke_up(a, 0);
-        schedule_pick(a, s, note, a->inbox_vel[0], up, a->now);
-        a->s[s].ev_release = a->inbox_release[0];
-        a->group_active = 1; a->group_start = a->now; a->group_count = 1; a->group_up = up;
-        return;
+        if (legato_linked(a, note, d, nd, e[0].rel)) return;
+        for (int i = 0; i < nd; i++) e[ne++] = (entry_t){d[i], e[0].vel, e[0].rel, note, -1};
+    } else if (on(a, "lift") && n >= 2) {
+        /* Lift Chords: a chord played low on the pads is fretted up the neck,
+         * where new wave and soul players put their partial chords. */
+        for (int i = 0; i < ne; i++) {
+            int src = e[i].note, to = src;
+            while (to < 59 && to + 12 <= HATCHET_MAX_NOTE) to += 12;
+            if (to != src) { e[i].note = to; a->lifted[src] = to; }
+        }
     }
 
     /* Two or more starting together, or more arriving into a strum already
-     * under way: one chord. Strings are chosen lowest note first. */
+     * under way: one chord. */
     if (!in_group) {
         a->group_active = 1; a->group_start = a->now; a->group_count = 0;
         a->group_up = stroke_up(a, 1);
     }
-    int order[HATCHET_INBOX];
-    for (int i = 0; i < n; i++) order[i] = i;
-    for (int i = 1; i < n; i++)
-        for (int j = i; j > 0 && a->inbox_note[order[j]] < a->inbox_note[order[j - 1]]; j--) {
-            int t = order[j]; order[j] = order[j - 1]; order[j - 1] = t;
-        }
-    int strings[HATCHET_INBOX], notes[HATCHET_INBOX], rel[HATCHET_INBOX], m = 0;
-    float vels[HATCHET_INBOX];
+    for (int i = 1; i < ne; i++)                         /* lowest note chooses first */
+        for (int j = i; j > 0 && e[j].note < e[j - 1].note; j--) { entry_t t = e[j]; e[j] = e[j - 1]; e[j - 1] = t; }
     g_range_pref = strum ? (int)val(a, "strum_rng") : 0;
-    for (int k = 0; k < n; k++) {
-        int i = order[k];
-        int s = choose_string(a, a->inbox_note[i]);
+    int m = 0;
+    for (int k = 0; k < ne; k++) {
+        int s = choose_string(a, e[k].note);
+        if (s < 0) continue;
         /* An upstroke on the top strings rides over a low string that is
          * already sounding this note: it keeps ringing, it is not re-picked. */
-        if (s >= 0 && strum && a->group_up && (int)val(a, "up_rng") == 1 && s < 3
-            && a->s[s].note == a->inbox_note[i] && !a->s[s].ev_active) continue;
-        if (s < 0) continue;
-        a->s[s].note = a->inbox_note[i];                  /* claim it before the next one chooses */
-        strings[m] = s; notes[m] = a->inbox_note[i]; vels[m] = a->inbox_vel[i]; rel[m] = a->inbox_release[i]; m++;
+        if (strum && a->group_up && (int)val(a, "up_rng") == 1 && s < 3
+            && a->s[s].note == e[k].note && !a->s[s].ev_active) continue;
+        a->s[s].note = e[k].note;                       /* claim it before the next one chooses */
+        e[k].string = s;
+        e[m++] = e[k];
+    }
+    g_range_pref = 0;
+    /* Drones: open strings that are notes of the chord ring with it, the way a
+     * chord shape leaves them open. Only the chord's own notes — never added
+     * pitches. */
+    if (on(a, "drones") && m >= 2) {
+        int pcs = 0, low = e[0].note, lowsrc = e[0].src >= 0 ? e[0].src : e[0].note;
+        for (int k = 0; k < m; k++) { pcs |= 1 << (e[k].note % 12); if (e[k].note < low) { low = e[k].note; lowsrc = e[k].src >= 0 ? e[k].src : e[k].note; } }
+        for (int s = 0; s < HATCHET_STRINGS; s++) {
+            if (a->s[s].note >= 0 || a->s[s].ev_active || !(pcs & (1 << (kOpen[s] % 12)))) continue;
+            int dup = 0; for (int k = 0; k < m; k++) if (e[k].note == kOpen[s]) dup = 1;
+            if (dup || m >= HATCHET_INBOX + HATCHET_STRINGS) continue;
+            a->s[s].note = kOpen[s];
+            e[m++] = (entry_t){kOpen[s], e[0].vel * 0.9f, 0, lowsrc, s};
+        }
     }
     /* A downstroke meets the low strings first, an upstroke the high ones. */
     for (int i = 1; i < m; i++)
         for (int j = i; j > 0; j--) {
-            int swap = a->group_up ? strings[j] > strings[j - 1] : strings[j] < strings[j - 1];
+            int swap = a->group_up ? e[j].string > e[j - 1].string : e[j].string < e[j - 1].string;
             if (!swap) break;
-            int ts = strings[j]; strings[j] = strings[j - 1]; strings[j - 1] = ts;
-            int tn = notes[j];   notes[j] = notes[j - 1];     notes[j - 1] = tn;
-            float tv = vels[j];  vels[j] = vels[j - 1];       vels[j - 1] = tv;
-            int tr = rel[j];     rel[j] = rel[j - 1];         rel[j - 1] = tr;
+            entry_t t = e[j]; e[j] = e[j - 1]; e[j - 1] = t;
         }
     for (int k = 0; k < m; k++) {
-        float vel = a->group_up ? vels[k] * 0.85f : vels[k];   /* an upstroke is lighter */
+        float vel = a->group_up ? e[k].vel * 0.85f : e[k].vel;   /* an upstroke is lighter */
         uint64_t at = a->now;
         if (strum) {
             uint64_t slot = a->group_start + (uint64_t)((float)(a->group_count + k) * (float)ms_to_frames(strum_gap_ms(a, vel, a->group_up)));
             if (slot > at) at = slot;
         }
-        a->s[strings[k]].note = -1;                        /* schedule_pick re-claims it */
-        schedule_pick(a, strings[k], notes[k], vel, a->group_up, at);
-        a->s[strings[k]].ev_chord = m > 1;
-        a->s[strings[k]].ev_release = rel[k];
+        int s = e[k].string;
+        a->s[s].note = -1;                               /* schedule_pick re-claims it */
+        schedule_pick(a, s, e[k].note, vel, a->group_up, at);
+        a->s[s].ev_chord = m > 1;
+        a->s[s].ev_release = e[k].rel;
+        if (e[k].src >= 0) {
+            a->s[s].derived_of = e[k].src;
+            if (a->nderived[e[k].src] < 6) a->derived[e[k].src][a->nderived[e[k].src]++] = e[k].note;
+        }
     }
     a->group_count += m;
-    g_range_pref = 0;
 }
 
 static void inbox_add(hatchet_t *a, int note, float velocity) {
@@ -671,31 +784,20 @@ static void inbox_add(hatchet_t *a, int note, float velocity) {
     a->inbox_n++;
 }
 
-/* Voicing turns one played note below `Voice Below` into what a guitarist in
- * the style would fret for it: a power chord (root + 5th, + octave) or an
- * octave. The added notes follow the played one off. */
 static void note_on(hatchet_t *a, int note, float velocity) {
-    inbox_add(a, note, velocity);
+    if (note < 0 || note > 127) return;
     a->nderived[note] = 0;
-    int v = (int)val(a, "voicing");
-    if (v == 0 || note >= (int)val(a, "voice_blw")) return;
-    int add[2], n = 0;
-    if (v == 1) add[n++] = note + 7;
-    if (v == 2) { add[n++] = note + 7; add[n++] = note + 12; }
-    if (v == 3) add[n++] = note + 12;
-    for (int i = 0; i < n; i++) {
-        if (add[i] > HATCHET_MAX_NOTE) continue;
-        inbox_add(a, add[i], velocity);
-        a->derived[note][a->nderived[note]++] = add[i];
-    }
+    a->lifted[note] = -1;
+    inbox_add(a, note, velocity);
 }
 
 static void note_off_one(hatchet_t *a, int note);
 static void note_off(hatchet_t *a, int note) {
     if (note < 0 || note > 127) return;
-    note_off_one(a, note);
+    note_off_one(a, a->lifted[note] >= 0 ? a->lifted[note] : note);
     for (int i = 0; i < a->nderived[note]; i++) note_off_one(a, a->derived[note][i]);
     a->nderived[note] = 0;
+    a->lifted[note] = -1;
 }
 static void note_off_one(hatchet_t *a, int note) {
     for (int i = 0; i < a->inbox_n; i++)                  /* not yet played: play it short */
@@ -733,13 +835,16 @@ static const char *kUiHierarchy =
    "\"params\":["
      "\"style\",\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"gain\","
      "{\"level\":\"strum\",\"label\":\"Strum\"},"
+     "{\"level\":\"voicing\",\"label\":\"Voicing\"},"
      "{\"level\":\"mute\",\"label\":\"Muting\"},"
      "{\"level\":\"hand\",\"label\":\"Left Hand\"},"
      "{\"level\":\"pick\",\"label\":\"Pick\"},"
      "{\"level\":\"midi\",\"label\":\"MIDI\"}"
    "]},"
- "\"strum\":{\"name\":\"Strum\",\"knobs\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\",\"voicing\",\"voice_blw\"],"
-   "\"params\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\",\"voicing\",\"voice_blw\"]},"
+ "\"strum\":{\"name\":\"Strum\",\"knobs\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\"],"
+   "\"params\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\"]},"
+ "\"voicing\":{\"name\":\"Voicing\",\"knobs\":[\"voicing\",\"voicing_hi\",\"voice_split\",\"lift\",\"drones\",\"key\",\"scale\"],"
+   "\"params\":[\"voicing\",\"voicing_hi\",\"voice_split\",\"lift\",\"drones\",\"key\",\"scale\"]},"
  "\"mute\":{\"name\":\"Muting\",\"knobs\":[\"mute\",\"mute_dep\",\"mute_rule\",\"accent\",\"split\",\"dead\",\"ghost\",\"ghost_vel\"],"
    "\"params\":[\"mute\",\"mute_dep\",\"mute_rule\",\"accent\",\"split\",\"dead\",\"ghost\",\"ghost_vel\"]},"
  "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"choke\",\"choke_on\"],"
@@ -829,6 +934,7 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
     a->bend = 0.0f;
     a->vib_phase = 0.0f;
     memset(a->nderived, 0, sizeof(a->nderived));
+    for (int i = 0; i < 128; i++) a->lifted[i] = -1;
     for (int i = 0; i < HATCHET_STYLES; i++) kStyleOpts[i] = kStyles[i].name;
     a->module_dir[0] = '\0';
     if (module_dir) strncpy(a->module_dir, module_dir, sizeof(a->module_dir) - 1);
@@ -854,7 +960,7 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
         st->z_dead       = st->zones.find("Dead");
         st->choke_at     = 0;
         st->rule_mute = st->rule_dead = 0.0f;
-        st->ev_mute = st->ev_dead = 0.0f; st->ev_chord = 0;
+        st->ev_mute = st->ev_dead = 0.0f; st->ev_chord = 0; st->derived_of = -1;
         st->ev_active = 0; st->nkeys = 0; st->onset = 0; st->ev_release_pending = 0;
         st->note = -1;
         st->age = 0;
@@ -1002,15 +1108,16 @@ static void apply_vibrato(hatchet_t *a, int frames) {
     float depth = val(a, "vib") / 100.0f * 0.5f;          /* semitones at 100% */
     float range = val(a, "pw_range");
     int held = -1, n = 0;
-    for (int s = 0; s < HATCHET_STRINGS; s++)
-        if (a->s[s].nkeys > 0 && !a->s[s].sustained) { held = s; n++; }
+    for (int s = 0; s < HATCHET_STRINGS; s++)          /* played notes only; a harmony rides along */
+        if (a->s[s].nkeys > 0 && !a->s[s].sustained && a->s[s].derived_of < 0) { held = s; n++; }
     a->vib_phase += 6.2831853f * val(a, "vib_rate") * (float)frames / (float)MOVE_SAMPLE_RATE;
     if (a->vib_phase > 6.2831853f) a->vib_phase -= 6.2831853f;
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         hatchet_string_t *st = &a->s[s];
         float w = a->bend;
-        if (n == 1 && s == held && depth > 0.0f && range > 0.0f && !st->ev_active) {
-            float age_ms = (float)(a->now - st->onset) * 1000.0f / (float)MOVE_SAMPLE_RATE - val(a, "vib_dly");
+        int lead = n == 1 && (s == held || (st->derived_of >= 0 && st->derived_of == a->s[held].note));
+        if (lead && depth > 0.0f && range > 0.0f && !st->ev_active) {
+            float age_ms = (float)(a->now - a->s[held].onset) * 1000.0f / (float)MOVE_SAMPLE_RATE - val(a, "vib_dly");
             float ramp = clampf(age_ms / 250.0f, 0.0f, 1.0f);
             w += ramp * depth / range * sinf(a->vib_phase);
         }

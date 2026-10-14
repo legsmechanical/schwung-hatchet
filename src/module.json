@@ -214,23 +214,59 @@
       },
       {
         "key": "voicing",
-        "name": "Voicing",
+        "name": "Low Voicing",
         "type": "enum",
         "options": [
           "As Played",
           "Power 5",
           "Power 8",
-          "Octave"
+          "Octave",
+          "3rds",
+          "6ths"
         ],
         "default": "As Played"
       },
       {
-        "key": "voice_blw",
-        "name": "Voice Below",
+        "key": "voicing_hi",
+        "name": "High Voicing",
+        "type": "enum",
+        "options": [
+          "As Played",
+          "Power 5",
+          "Power 8",
+          "Octave",
+          "3rds",
+          "6ths"
+        ],
+        "default": "As Played"
+      },
+      {
+        "key": "voice_split",
+        "name": "Voice Split",
         "type": "int",
         "min": 0,
         "max": 127,
-        "default": 127
+        "default": 60
+      },
+      {
+        "key": "lift",
+        "name": "Lift Chords",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "Off"
+      },
+      {
+        "key": "drones",
+        "name": "Drones",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "Off"
       },
       {
         "key": "mute",
@@ -384,6 +420,41 @@
         "unit": "ms"
       },
       {
+        "key": "key",
+        "name": "Key",
+        "type": "enum",
+        "options": [
+          "Off",
+          "C",
+          "C#",
+          "D",
+          "D#",
+          "E",
+          "F",
+          "F#",
+          "G",
+          "G#",
+          "A",
+          "A#",
+          "B"
+        ],
+        "default": "Off"
+      },
+      {
+        "key": "scale",
+        "name": "Scale",
+        "type": "enum",
+        "options": [
+          "Major",
+          "Minor",
+          "Dorian",
+          "Mixolydian",
+          "Phrygian",
+          "Harm Minor"
+        ],
+        "default": "Major"
+      },
+      {
         "key": "pw_range",
         "name": "Bend Range",
         "type": "int",
@@ -432,6 +503,10 @@
             "label": "Strum"
           },
           {
+            "level": "voicing",
+            "label": "Voicing"
+          },
+          {
             "level": "mute",
             "label": "Muting"
           },
@@ -457,9 +532,7 @@
           "strum_spd",
           "strum_rng",
           "up_rng",
-          "roll",
-          "voicing",
-          "voice_blw"
+          "roll"
         ],
         "params": [
           "stroke",
@@ -467,9 +540,28 @@
           "strum_spd",
           "strum_rng",
           "up_rng",
-          "roll",
+          "roll"
+        ]
+      },
+      "voicing": {
+        "name": "Voicing",
+        "knobs": [
           "voicing",
-          "voice_blw"
+          "voicing_hi",
+          "voice_split",
+          "lift",
+          "drones",
+          "key",
+          "scale"
+        ],
+        "params": [
+          "voicing",
+          "voicing_hi",
+          "voice_split",
+          "lift",
+          "drones",
+          "key",
+          "scale"
         ]
       },
       "mute": {

@@ -163,7 +163,8 @@ int main() {
       midi(0x80, 40, 0); render_ms(50); midi(0x90, 40, 120); render_ms(40); check(h->s[0].rule_mute == 0, "NWOBHM: an accent opens it");
       midi(0x80, 40, 0); render_ms(50); midi(0x90, 76, 80); render_ms(40);
       int s76 = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 76) s76 = s;
-      check(s76 >= 0 && h->s[s76].rule_mute == 0 && held_count(h) == 1, "NWOBHM: a high note is a single open lead note");
+      int harm = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 80) harm = s;     /* no key: a major third up */
+      check(s76 >= 0 && h->s[s76].rule_mute == 0 && held_count(h) == 2 && harm >= 0, "NWOBHM: a high note is an open lead note, harmonized a third up");
       float w0 = *h->s[s76].z_pitchwheel; render_ms(700); float lo = 1, hi = -1;
       for (int i = 0; i < 60; i++) { render_ms(3); float w = *h->s[s76].z_pitchwheel; lo = fminf(lo, w); hi = fmaxf(hi, w); }
       check(w0 == 0 && hi - lo > 0.05f, "NWOBHM: a held lead note gets vibrato, after its delay"); }
@@ -194,6 +195,40 @@ int main() {
           for (int k = 0; k < 4; k++) midi(0x90, E[k + 1], 100); size_t m0 = pcm.size(); render_ms(500);
           if (!(i == HATCHET_STYLES - 1 || val((hatchet_t *)inst, "style") == i) || rms(m0) < 1e-3) { all_ok = false; printf("      style %s failed\n", kStyles[i].name); } }
       check(all_ok, "every style can be chosen by name and plays a chord audibly"); }
+
+    /* ---- voicings ---- */
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Punk"); render_ms(20);
+      midi(0x90, 45, 120); midi(0x90, 52, 120); midi(0x90, 57, 120); midi(0x90, 61, 120); render_ms(60);
+      check(held_count(h) == 4, "Punk: a CHORD is played as the chord — voicing turns only a lone note into a power chord"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "key", "C"); api->set_param(inst, "voicing_hi", "6ths"); render_ms(20);
+      midi(0x90, 64, 100); render_ms(60);
+      int ok = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 55 && h->s[s].derived_of == 64) ok = 1;
+      check(ok, "6ths in C major: E4 is played with the G a sixth below (a Cropper double-stop)");
+      midi(0x80, 64, 0); render_ms(30); midi(0x90, 69, 100); render_ms(60);
+      ok = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 60) ok = 1;
+      check(ok, "6ths in C major: A4 gets C4 below (a major sixth)"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "key", "A"); api->set_param(inst, "scale", "Minor"); api->set_param(inst, "voicing_hi", "3rds"); render_ms(20);
+      midi(0x90, 69, 100); render_ms(150);
+      int sA = -1, sC = -1; for (int s = 0; s < 6; s++) { if (h->s[s].note == 69) sA = s; if (h->s[s].note == 72) sC = s; }
+      check(sA >= 0 && sC >= 0, "3rds in A minor: A4 is harmonized with C5");
+      uint64_t oA = h->s[sA].onset, oC = h->s[sC].onset;
+      midi(0x90, 71, 100); render_ms(80);
+      check(h->s[sA].note == 71 && h->s[sC].note == 74 && h->s[sA].onset == oA && h->s[sC].onset == oC, "a harmonized line hammers on with its harmony: B4 over D5, nothing re-picked");
+      midi(0x80, 71, 0); render_ms(60);
+      check(h->s[sA].note == 69 && h->s[sC].note == 72, "... and pulls off back, harmony too");
+      midi(0x80, 69, 0); render_ms(60); check(held_count(h) == 0, "letting go releases both"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "lift", "1"); render_ms(20);
+      midi(0x90, 48, 100); midi(0x90, 52, 100); midi(0x90, 55, 100); render_ms(80);
+      int up = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 60 || h->s[s].note == 64 || h->s[s].note == 67) up++;
+      check(up == 3, "Lift Chords: C major played low is fretted an octave up");
+      midi(0x80, 48, 0); midi(0x80, 52, 0); midi(0x80, 55, 0); render_ms(40); check(held_count(h) == 0, "Lift Chords: letting go of what was played releases what sounded"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "drones", "1"); render_ms(20);
+      midi(0x90, 52, 100); midi(0x90, 56, 100); midi(0x90, 59, 100); render_ms(80);
+      int lowE = h->s[0].note == 40, highE = h->s[5].note == 64;
+      check(lowE && highE, "Drones: an E major chord rings the open low and high E strings with it");
+      int stray = 0; for (int s = 0; s < 6; s++) { int nn = h->s[s].note; if (nn >= 0 && nn % 12 != 4 && nn % 12 != 8 && nn % 12 != 11) stray = 1; }
+      check(!stray, "Drones: nothing but the chord's own notes");
+      midi(0x80, 52, 0); midi(0x80, 56, 0); midi(0x80, 59, 0); render_ms(40); check(held_count(h) == 0, "Drones stop with the chord"); }
 
     /* sleeping strings: a free string that has gone quiet is not computed */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; int asleep = 0;

@@ -1,6 +1,6 @@
 # HATCHET styles — design
 
-Status: **design, 2026-10-14.** Nothing below the "Toolkit" heading is built yet unless marked ✅.
+Status: **steps 1-3 built (2026-10-14)**: articulations, the Style framework with 25 styles, voicings. ✅ marks what exists.
 
 ## The split
 
@@ -23,17 +23,16 @@ Every style is a setting of these. **Custom** exposes them individually.
 
 | Tool | Settings |
 |---|---|
-| **Stroke** | alternate ✅ · downstrokes only · beat pendulum in 8ths ✅ / 16ths |
-| **Strum** | off ✅ · speed ✅ · string range (all / low 3 / high 4) · upstroke range (all / high 3) · roll (slow arpeggiated strum) |
-| **Voicing** | as played ✅ · power chord from one note (R5, R58) · octaves · double-stops (3rds, 6ths) · high partial triads · open-string drones · twin harmony (3rds/6ths, needs key) |
-| **Mute** | switch ✅ · **depth** (half to full chug) · velocity rule (soft muted, hard open) · register rule (low muted unless accented) |
-| **Length** | as played ✅ · **choke** (staccato: fret hand releases right after the hit) · let ring ✅ (Ring) |
-| **Dead notes** | **fret-hand mute**: the percussive "chk" — scratch strums, ghost notes |
-| **Left hand** | auto legato ✅ · hand position ✅ (low/open vs up the neck preference) · **auto vibrato** on held single notes (depth, rate, delay) |
-| **Accent** | how strongly velocity opens the mute / hardens the pick |
+| **Stroke** | ✅ Alternate · Down Only · Beat 8ths · Beat 16ths |
+| **Strum** | ✅ on/off · speed · string range (all / low 3 / high 4) · upstroke range (all / high 3) · roll |
+| **Voicing** | ✅ Low and High Voicing either side of a split: as played · Power 5 · Power 8 · Octave · 3rds (twin harmony) · 6ths (double-stops); Key + Scale make 3rds/6ths diatonic · Lift Chords (low pad chords fretted up the neck) · Drones (open strings that are chord notes) |
+| **Mute** | ✅ switch · depth · Soft Muted rule · Low Muted rule · accent velocity · split |
+| **Length** | ✅ as played · choke (all / chords / upstrokes) · Ring |
+| **Dead notes** | ✅ switch · Ghosts (soft hits become dead notes) |
+| **Left hand** | ✅ auto legato (harmonies move with the line) · hand position · Position (Open / Up Neck) · auto vibrato (depth, rate, delay) |
+| **Accent** | ✅ accent velocity opens the mute rules · (not yet: velocity to pick hardness per style) |
 
-**Bold** = new articulation the engine needs. Mute depth, dead notes and choke come first; funk,
-soul, post-punk and metal all depend on them.
+Not built: per-style velocity-to-pick-hardness, a "high partial triad" voicing beyond Lift Chords.
 
 ## The styles
 

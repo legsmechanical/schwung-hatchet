@@ -158,6 +158,17 @@ int main() {
     fresh(); api->set_param(inst, "state", "{\"mode\":1,\"pattern\":3}"); api->get_param(inst, "mode", b, sizeof b);
     check(atoi(b) == 2, "a state saved before Shape existed: its Play mode loads as Pattern");
 
+    fresh(); api->set_param(inst, "pattern", "Punk 8ths"); api->set_param(inst, "voicing", "Power 5");
+    send(0x90, 40, 100); run(1.0); { int n47 = count(0x90, 47), n40 = count(0x90, 40);
+      check(n40 >= 2 && n47 >= 2, "Pattern: one held note is voiced too (Power 5: E2 + B2 on every hit)"); }
+    send(0x80, 40, 0); run(0.5); check(balanced(), "... and let go");
+    fresh(); api->set_param(inst, "pattern", "Punk 8ths"); api->set_param(inst, "style", "Punk");
+    send(0x90, 45, 100); run(1.0); check(count(0x90, 52) >= 2 && count(0x90, 57) >= 2, "Pattern + Punk: a held A2 plays as Punk's power chord (A2 E3 A3)");
+    send(0x80, 45, 0); run(0.5);
+    fresh(); api->set_param(inst, "pattern", "Downstrums"); api->set_param(inst, "style", "New Wave");
+    chord_on({48, 52, 55}); run(1.0); check(count(0x90, 60) >= 1 && count(0x90, 48) == 0, "Pattern + Lift Chords: a low chord is played up the neck");
+    chord_off({48, 52, 55}); run(0.5); check(balanced(), "... and let go");
+
     /* ---- the feel HATCHET is told ---- */
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Ethereal"); run(0.1);
     check(last_cc(CC_RING) == 127 && last_cc(CC_ROLL) == (60 * 127 + 75) / 150 && last_cc(CC_DRONES) == 127, "Style Ethereal: HATCHET is told Ring 100, Roll 60 ms, Drones on");

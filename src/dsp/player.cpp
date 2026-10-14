@@ -650,6 +650,8 @@ static void shape_tick(player_t *p, out_t *o) {
 /* ======================================================================== *
  *  Pattern: a guitarist playing a part over the chord you hold
  * ======================================================================== */
+static void sort_notes(int *v, int n);
+
 static int vel_of(player_t *p, int base) {
     float h = (float)val(p, "humanize") / 100.0f;
     int v = base + (int)((rnd01(p) - 0.5f) * 2.0f * h * 14.0f);
@@ -668,7 +670,16 @@ static void play_token(player_t *p, out_t *o, char t, int64_t step) {
     if (weak && t != 'b' && rnd01(p) > inten * 2.0f) return;
 
     int verse = val(p, "section") == 0;
-    const int *c = p->chord; int n = p->nchord;
+    /* The style's hand on the chord, as in Shape: a lone held note is voiced
+     * (Power 5 holds as a power chord), a chord can be lifted up the neck. */
+    int c[MAX_NOTES], n = 0;
+    if (p->nchord == 1) n = voice_notes(p, p->chord[0], c);
+    else for (int i = 0; i < p->nchord; i++) {
+        int to = p->chord[i];
+        if (val(p, "lift")) while (to < 59 && to + 12 <= 88) to += 12;
+        c[n++] = to;
+    }
+    sort_notes(c, n);
 
     if (t >= '1' && t <= '6') {                      /* arpeggio: one chord tone, the others ring on */
         int k = t - '1';

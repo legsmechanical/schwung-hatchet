@@ -19,28 +19,29 @@ does.
 
 **Styles** — Natural, Literal, Punk, Hardcore, Pop-Punk, Angular, Atmospheric, New Wave, Skank,
 Nervous, Goth, Ethereal, Jangle, Garage, Loud-Quiet, NWOBHM, Doom, Speed Metal, Stax, Motown,
-Chicken Scratch, Hard Rock, Arena, Shred-lite, Custom. A style writes PLAYER's settings (all
-visible and editable on its pages). The feel part of it — strum speed, roll, ring, vibrato, neck
-position, legato — is sent to HATCHET as overrides that never change HATCHET's saved settings.
+Chicken Scratch, Hard Rock, Arena, Shred-lite, Custom. A style writes PLAYER's settings (visible
+and editable on its pages) and sets the feel HATCHET plays with — strum speed, roll, ring,
+vibrato, neck position — as overrides. Those are HATCHET's to show and edit: its knobs show what
+it is playing, and turning one there makes it yours. Mode Off hands them all back.
 
-**Patterns** — punk (Punk 8ths, Hardcore, Clash Stabs, Buzzcocks 16ths), post-punk (Gang of Four,
-Joy Div Ostinato, Wire Choke), new wave (Cars Chug, Police Skank, Heads Scratch), goth (Sisters
-Drive, Cure Arpeggio, Bauhaus Stabs), indie (Marr Jangle, Strokes 8ths, REM Arpeggio, Pixies
-Verse/Chorus), classic metal (Maiden Gallop, Priest Chug, Sabbath Riff, Motorhead 8ths, Dio Ring),
-soul (Stax 2 and 4, Mayfield Figure, Motown 16ths, Chicken Scratch), hard rock (ACDC Riff,
-Zeppelin Ring, Lizzy Shuffle), and Downstrums / Down-Up 8ths / Folk Bass-Strum. Set Style makes
-choosing a pattern choose the style it was written for.
+**Patterns** belong to a style and are named for their rhythm; Pattern lists only the current
+style's, and choosing a style picks its first. Punk: 8th Downstrokes, Off-beat Stabs · Hardcore:
+16th Downpicking · Pop-Punk: 16th Down-Up · Angular: Scratch & Stab, Choked 8ths · Atmospheric:
+High Ostinato · New Wave: Muted 8ths · Skank: Off-beat Skank · Nervous: 16th Scratch · Goth: 16th
+Drive, Sparse Stabs · Ethereal: Arpeggio · Jangle: Jangle Arpeggio, Picked Arpeggio · Garage: Dyad
+8ths · Loud-Quiet: Quiet Verse, Loud Chorus · NWOBHM: Gallop, Chug & Accents · Doom: Slow Riff ·
+Speed Metal: 8th Downpicking · Arena: Ring Out · Stax: Stabs on 2 & 4, Picked Figure · Motown: 16th
+Stabs · Chicken Scratch: Scratch · Hard Rock: Riff with Rests, Ring Out, Shuffle · Natural (and any
+style without its own): Downstrums, Down-Up 8ths, Bass-Strum.
 
 **Pages**
 - *Main:* Mode · Style · Pattern · Section (Verse palm-mutes, Chorus opens) · Intensity (below 50
-  thins the weak hits, above 50 fills upstrokes) · Humanize · Latch · Set Style
-- *Song:* Tempo From (Host / Manual) · Tempo · Key (Host / Off / C…B) · Scale · Swing · Swing On
-- *Voicing:* Low and High Voicing either side of Voice Split · Lift Chords · Drones · Legato
-- *Muting:* Mute Rule (Soft Muted / Low Muted) · Mute Depth · Accent Vel · Mute Below · Ghosts ·
-  Ghost Vel · Choke · Choke On
-- *Picking:* Stroke (Alternate / Down Only / Beat 8ths / Beat 16ths) · Strum · Strum Speed ·
-  Strum Range · Up Range · Roll · Ring
-- *Fretting:* Position · Hand Pos · Vibrato · Vib Rate · Vib Delay
+  thins the weak hits, above 50 fills upstrokes) · Swing · Humanize · Latch
+- *Song:* Tempo From (Host / Manual) · Tempo · Key (Host / Off / C…B) · Scale · Swing On
+- *Hands:* Picking (Alternate / Down Only / Beat 8ths / Beat 16ths) · Low and High Voicing either
+  side of Voice Split · Lift Chords · Legato
+- *Muting:* Mute Rule (Soft Muted / Low Muted) · Chug Depth · Accent Vel · Mute Below · Ghosts ·
+  Ghost Vel · Stab Length · Stab On
 
 **Key and tempo from the host.** Key Host follows the set's key and scale: Move's in stock Schwung,
 read through Schwung's `move_info.h` (`src/dsp/move_info.h`, MIT, Charles Vestal); dAVEBOx's once

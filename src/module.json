@@ -66,39 +66,14 @@
               "name": "Pattern",
               "type": "enum",
               "options": [
-                "Punk 8ths",
-                "Hardcore",
-                "Clash Stabs",
-                "Buzzcocks 16ths",
-                "Gang of Four",
-                "Joy Div Ostinato",
-                "Wire Choke",
-                "Cars Chug",
-                "Police Skank",
-                "Heads Scratch",
-                "Sisters Drive",
-                "Cure Arpeggio",
-                "Bauhaus Stabs",
-                "Marr Jangle",
-                "Strokes 8ths",
-                "REM Arpeggio",
-                "Pixies Verse",
-                "Pixies Chorus",
-                "Maiden Gallop",
-                "Priest Chug",
-                "Sabbath Riff",
-                "Motorhead 8ths",
-                "Dio Ring",
-                "Stax 2 and 4",
-                "Mayfield Figure",
-                "Motown 16ths",
-                "Chicken Scratch",
-                "ACDC Riff",
-                "Zeppelin Ring",
-                "Lizzy Shuffle",
-                "Downstrums",
-                "Down-Up 8ths",
-                "Folk Bass-Strum"
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
               ],
               "default": 0
             },
@@ -123,6 +98,16 @@
               "unit": "%"
             },
             {
+              "key": "swing",
+              "name": "Swing",
+              "type": "int",
+              "min": 0,
+              "max": 75,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            },
+            {
               "key": "humanize",
               "name": "Humanize",
               "type": "int",
@@ -143,34 +128,16 @@
               "default": 0
             },
             {
-              "key": "link",
-              "name": "Set Style",
-              "type": "enum",
-              "options": [
-                "Off",
-                "On"
-              ],
-              "default": 1
-            },
-            {
               "level": "song",
               "label": "Song"
             },
             {
-              "level": "voice",
-              "label": "Voicing"
+              "level": "hands",
+              "label": "Hands"
             },
             {
               "level": "mute",
               "label": "Muting"
-            },
-            {
-              "level": "pick",
-              "label": "Picking"
-            },
-            {
-              "level": "fret",
-              "label": "Fretting"
             }
           ],
           "knobs": [
@@ -179,9 +146,9 @@
             "pattern",
             "section",
             "intensity",
+            "swing",
             "humanize",
-            "latch",
-            "link"
+            "latch"
           ]
         },
         "song": {
@@ -252,16 +219,6 @@
               "default": 0
             },
             {
-              "key": "swing",
-              "name": "Swing",
-              "type": "int",
-              "min": 0,
-              "max": 75,
-              "default": 0,
-              "step": 1,
-              "unit": "%"
-            },
-            {
               "key": "swing_on",
               "name": "Swing On",
               "type": "enum",
@@ -277,13 +234,24 @@
             "bpm",
             "key",
             "scale",
-            "swing",
             "swing_on"
           ]
         },
-        "voice": {
-          "name": "Voicing",
+        "hands": {
+          "name": "Hands",
           "params": [
+            {
+              "key": "stroke",
+              "name": "Picking",
+              "type": "enum",
+              "options": [
+                "Alternate",
+                "Down Only",
+                "Beat 8ths",
+                "Beat 16ths"
+              ],
+              "default": 0
+            },
             {
               "key": "voicing",
               "name": "Low Voicing",
@@ -332,16 +300,6 @@
               "default": 0
             },
             {
-              "key": "drones",
-              "name": "Drones",
-              "type": "enum",
-              "options": [
-                "Off",
-                "On"
-              ],
-              "default": 0
-            },
-            {
               "key": "legato",
               "name": "Legato",
               "type": "enum",
@@ -353,11 +311,11 @@
             }
           ],
           "knobs": [
+            "stroke",
             "voicing",
             "voicing_hi",
             "voice_split",
             "lift",
-            "drones",
             "legato"
           ]
         },
@@ -377,7 +335,7 @@
             },
             {
               "key": "mute_dep",
-              "name": "Mute Depth",
+              "name": "Chug Depth",
               "type": "int",
               "min": 0,
               "max": 100,
@@ -424,7 +382,7 @@
             },
             {
               "key": "choke",
-              "name": "Choke",
+              "name": "Stab Length",
               "type": "int",
               "min": 0,
               "max": 250,
@@ -434,7 +392,7 @@
             },
             {
               "key": "choke_on",
-              "name": "Choke On",
+              "name": "Stab On",
               "type": "enum",
               "options": [
                 "All",
@@ -453,155 +411,6 @@
             "ghost_vel",
             "choke",
             "choke_on"
-          ]
-        },
-        "pick": {
-          "name": "Picking",
-          "params": [
-            {
-              "key": "stroke",
-              "name": "Stroke",
-              "type": "enum",
-              "options": [
-                "Alternate",
-                "Down Only",
-                "Beat 8ths",
-                "Beat 16ths"
-              ],
-              "default": 0
-            },
-            {
-              "key": "strum",
-              "name": "Strum",
-              "type": "enum",
-              "options": [
-                "Off",
-                "On"
-              ],
-              "default": 1
-            },
-            {
-              "key": "strum_spd",
-              "name": "Strum Speed",
-              "type": "int",
-              "min": 0,
-              "max": 100,
-              "default": 50,
-              "step": 1,
-              "unit": "%"
-            },
-            {
-              "key": "strum_rng",
-              "name": "Strum Range",
-              "type": "enum",
-              "options": [
-                "All",
-                "Low 3",
-                "High 4"
-              ],
-              "default": 0
-            },
-            {
-              "key": "up_rng",
-              "name": "Up Range",
-              "type": "enum",
-              "options": [
-                "All",
-                "High 3"
-              ],
-              "default": 0
-            },
-            {
-              "key": "roll",
-              "name": "Roll",
-              "type": "int",
-              "min": 0,
-              "max": 150,
-              "default": 0,
-              "step": 1,
-              "unit": "ms"
-            },
-            {
-              "key": "ring",
-              "name": "Ring",
-              "type": "int",
-              "min": 0,
-              "max": 100,
-              "default": 0,
-              "step": 1,
-              "unit": "%"
-            }
-          ],
-          "knobs": [
-            "stroke",
-            "strum",
-            "strum_spd",
-            "strum_rng",
-            "up_rng",
-            "roll",
-            "ring"
-          ]
-        },
-        "fret": {
-          "name": "Fretting",
-          "params": [
-            {
-              "key": "position",
-              "name": "Position",
-              "type": "enum",
-              "options": [
-                "Open",
-                "Up Neck"
-              ],
-              "default": 0
-            },
-            {
-              "key": "handpos",
-              "name": "Hand Pos",
-              "type": "enum",
-              "options": [
-                "Off",
-                "On"
-              ],
-              "default": 1
-            },
-            {
-              "key": "vib",
-              "name": "Vibrato",
-              "type": "int",
-              "min": 0,
-              "max": 100,
-              "default": 0,
-              "step": 1,
-              "unit": "%"
-            },
-            {
-              "key": "vib_rate",
-              "name": "Vib Rate",
-              "type": "int",
-              "min": 2,
-              "max": 9,
-              "default": 5,
-              "step": 1,
-              "unit": "Hz"
-            },
-            {
-              "key": "vib_dly",
-              "name": "Vib Delay",
-              "type": "int",
-              "min": 0,
-              "max": 1000,
-              "default": 300,
-              "step": 1,
-              "unit": "ms"
-            }
-          ],
-          "knobs": [
-            "position",
-            "handpos",
-            "vib",
-            "vib_rate",
-            "vib_dly"
           ]
         }
       }

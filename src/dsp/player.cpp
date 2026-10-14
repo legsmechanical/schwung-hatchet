@@ -149,54 +149,73 @@ enum { S_NATURAL = 0, S_LITERAL, S_PUNK, S_HARDCORE, S_POPPUNK, S_ANGULAR, S_ATM
 /* ======================================================================== *
  *  Patterns
  * ======================================================================== */
-/* swing > 0 swings the off-16ths; < 0 swings the off-EIGHTHS by -swing (a shuffle). */
-typedef struct { const char *name; const char *steps; int style; int swing; } pattern_t;
+/* Each pattern belongs to a style and is named for its rhythm; the Pattern
+ * knob lists only the current style's. `old` is the name it had before
+ * (2026-10-14), still accepted by set_param and in old saved states.
+ * swing > 0 swings the off-16ths; < 0 swings the off-EIGHTHS by -swing (a shuffle).
+ * The table's ORDER is what old saved states index into: append, never reorder. */
+typedef struct { const char *name; const char *steps; int style; int swing; const char *old; } pattern_t;
 
 static const pattern_t kPatterns[] = {
-    /* punk */
-    {"Punk 8ths",        "D.d.D.d.D.d.D.d.",                 S_PUNK,      0},
-    {"Hardcore",         "DdDdDdDdDdDdDdDd",                 S_HARDCORE,  0},
-    {"Clash Stabs",      "..D-..D-..D-..D-",                 S_PUNK,      0},
-    {"Buzzcocks 16ths",  "DuduDuduDuduDudu",                 S_POPPUNK,   0},
-    /* post-punk */
-    {"Gang of Four",     "H.x.-.H.x.H-x...",                 S_ANGULAR,   0},
-    {"Joy Div Ostinato", "4.3.2.3.4.3.2.3.",                 S_ATMOS,     0},
-    {"Wire Choke",       "D-D-D-D-D-D-D-D-",                 S_ANGULAR,   0},
-    /* new wave */
-    {"Cars Chug",        "m.m.m.m.m.m.m.m.",                 S_NEWWAVE,   0},
-    {"Police Skank",     "..k-..k-..k-..k-",                 S_SKANK,     0},
-    {"Heads Scratch",    "HxkxHxkxHxkxHxkx",                 S_NERVOUS,   0},
-    /* goth */
-    {"Sisters Drive",    "DuduDuduDuduDudu",                 S_GOTH,      0},
-    {"Cure Arpeggio",    "1.2.3.4.3.2.1.2.",                 S_ETHEREAL,  0},
-    {"Bauhaus Stabs",    "D.......D...D...",                 S_GOTH,      0},
-    /* indie */
-    {"Marr Jangle",      "1324132413241324",                 S_JANGLE,    0},
-    {"Strokes 8ths",     "m.m.m.M.m.m.m.M.",                 S_GARAGE,    0},
-    {"REM Arpeggio",     "1.2.3.4.2.3.4.3.",                 S_JANGLE,    0},
-    {"Pixies Verse",     "m.m.m.m.m.m.m.m.",                 S_LOUDQUIET, 0},
-    {"Pixies Chorus",    "D.dUD.dUD.dUD.dU",                 S_LOUDQUIET, 0},
-    /* classic metal */
-    {"Maiden Gallop",    "M.mmM.mmM.mmM.mm",                 S_NWOBHM,    0},
-    {"Priest Chug",      "mmmmMmmmmmmmM.M.",                 S_NWOBHM,    0},
-    {"Sabbath Riff",     "M.......M...M.M.",                 S_DOOM,      0},
-    {"Motorhead 8ths",   "M.M.M.M.M.M.M.M.",                 S_SPEED,     0},
-    {"Dio Ring",         "M...............M.......M.....M.", S_ARENA,     0},
-    /* soul */
-    {"Stax 2 and 4",     "....H-......H-..",                 S_STAX,      0},
-    {"Mayfield Figure",  "1.2.3.2.1.3.2.3.",                 S_STAX,     20},
-    {"Motown 16ths",     "x.H.x.H.x.H.x.H.",                 S_MOTOWN,    0},
-    {"Chicken Scratch",  "xxxHxxkHxxxHxxkx",                 S_CHICKEN,   0},
-    /* hard rock */
-    {"ACDC Riff",        "D..-D.D-..D...D-",                 S_HARDROCK,  0},
-    {"Zeppelin Ring",    "D.......D.D.....",                 S_HARDROCK,  0},
-    {"Lizzy Shuffle",    "D.u.D.u.D.u.D.u.",                 S_HARDROCK,-66},
-    /* utility */
-    {"Downstrums",       "D...d...D...d...",                 S_NATURAL,   0},
-    {"Down-Up 8ths",     "D.u.d.u.D.u.d.u.",                 S_NATURAL,   0},
-    {"Folk Bass-Strum",  "b...d.u.b...d.u.",                 S_NATURAL,   0},
+    {"8th Downstrokes",  "D.d.D.d.D.d.D.d.",                 S_PUNK,      0, "Punk 8ths"},
+    {"16th Downpicking", "DdDdDdDdDdDdDdDd",                 S_HARDCORE,  0, "Hardcore"},
+    {"Off-beat Stabs",   "..D-..D-..D-..D-",                 S_PUNK,      0, "Clash Stabs"},
+    {"16th Down-Up",     "DuduDuduDuduDudu",                 S_POPPUNK,   0, "Buzzcocks 16ths"},
+    {"Scratch & Stab",   "H.x.-.H.x.H-x...",                 S_ANGULAR,   0, "Gang of Four"},
+    {"High Ostinato",    "4.3.2.3.4.3.2.3.",                 S_ATMOS,     0, "Joy Div Ostinato"},
+    {"Choked 8ths",      "D-D-D-D-D-D-D-D-",                 S_ANGULAR,   0, "Wire Choke"},
+    {"Muted 8ths",       "m.m.m.m.m.m.m.m.",                 S_NEWWAVE,   0, "Cars Chug"},
+    {"Off-beat Skank",   "..k-..k-..k-..k-",                 S_SKANK,     0, "Police Skank"},
+    {"16th Scratch",     "HxkxHxkxHxkxHxkx",                 S_NERVOUS,   0, "Heads Scratch"},
+    {"16th Drive",       "DuduDuduDuduDudu",                 S_GOTH,      0, "Sisters Drive"},
+    {"Arpeggio",         "1.2.3.4.3.2.1.2.",                 S_ETHEREAL,  0, "Cure Arpeggio"},
+    {"Sparse Stabs",     "D.......D...D...",                 S_GOTH,      0, "Bauhaus Stabs"},
+    {"Jangle Arpeggio",  "1324132413241324",                 S_JANGLE,    0, "Marr Jangle"},
+    {"Dyad 8ths",        "m.m.m.M.m.m.m.M.",                 S_GARAGE,    0, "Strokes 8ths"},
+    {"Picked Arpeggio",  "1.2.3.4.2.3.4.3.",                 S_JANGLE,    0, "REM Arpeggio"},
+    {"Quiet Verse",      "m.m.m.m.m.m.m.m.",                 S_LOUDQUIET, 0, "Pixies Verse"},
+    {"Loud Chorus",      "D.dUD.dUD.dUD.dU",                 S_LOUDQUIET, 0, "Pixies Chorus"},
+    {"Gallop",           "M.mmM.mmM.mmM.mm",                 S_NWOBHM,    0, "Maiden Gallop"},
+    {"Chug & Accents",   "mmmmMmmmmmmmM.M.",                 S_NWOBHM,    0, "Priest Chug"},
+    {"Slow Riff",        "M.......M...M.M.",                 S_DOOM,      0, "Sabbath Riff"},
+    {"8th Downpicking",  "M.M.M.M.M.M.M.M.",                 S_SPEED,     0, "Motorhead 8ths"},
+    {"Ring Out",         "M...............M.......M.....M.", S_ARENA,     0, "Dio Ring"},
+    {"Stabs on 2 & 4",   "....H-......H-..",                 S_STAX,      0, "Stax 2 and 4"},
+    {"Picked Figure",    "1.2.3.2.1.3.2.3.",                 S_STAX,     20, "Mayfield Figure"},
+    {"16th Stabs",       "x.H.x.H.x.H.x.H.",                 S_MOTOWN,    0, "Motown 16ths"},
+    {"Scratch",          "xxxHxxkHxxxHxxkx",                 S_CHICKEN,   0, "Chicken Scratch"},
+    {"Riff with Rests",  "D..-D.D-..D...D-",                 S_HARDROCK,  0, "ACDC Riff"},
+    {"Ring Out",         "D.......D.D.....",                 S_HARDROCK,  0, "Zeppelin Ring"},
+    {"Shuffle",          "D.u.D.u.D.u.D.u.",                 S_HARDROCK,-66, "Lizzy Shuffle"},
+    {"Downstrums",       "D...d...D...d...",                 S_NATURAL,   0, "Downstrums"},
+    {"Down-Up 8ths",     "D.u.d.u.D.u.d.u.",                 S_NATURAL,   0, "Down-Up 8ths"},
+    {"Bass-Strum",       "b...d.u.b...d.u.",                 S_NATURAL,   0, "Folk Bass-Strum"},
 };
 #define N_PATTERNS ((int)(sizeof(kPatterns) / sizeof(kPatterns[0])))
+#define STYLE_PATTERNS 8      /* the most one style may have: the Pattern knob's range */
+
+/* The k-th pattern of a style (its index in kPatterns), counting in table
+ * order. A style with none of its own (Literal, Shred-lite, Custom) plays
+ * Natural's. */
+static int style_has_patterns(int style) {
+    for (int i = 0; i < N_PATTERNS; i++) if (kPatterns[i].style == style) return 1;
+    return 0;
+}
+static int style_pattern_count(int style) {
+    if (!style_has_patterns(style)) style = S_NATURAL;
+    int n = 0; for (int i = 0; i < N_PATTERNS; i++) n += kPatterns[i].style == style;
+    return n < STYLE_PATTERNS ? n : STYLE_PATTERNS;
+}
+static int style_pattern(int style, int k) {
+    if (!style_has_patterns(style)) style = S_NATURAL;
+    int last = -1;
+    for (int i = 0; i < N_PATTERNS; i++) if (kPatterns[i].style == style) { last = i; if (k-- == 0) return i; }
+    return last;
+}
+static int local_index(int g) {                   /* a pattern's place in its style's list */
+    int k = 0; for (int i = 0; i < g; i++) k += kPatterns[i].style == kPatterns[g].style;
+    return k;
+}
 
 /* ======================================================================== *
  *  Key and scale
@@ -249,14 +268,17 @@ static int scale_by_name(const char *name) {
 enum Kind { K_INT, K_ENUM };
 typedef struct { const char *key, *name; Kind kind; int min, max, def; const char *unit; } param_def_t;
 
-/* Order is the order state is restored in: Pattern (with Set Style) and Style
- * come before the settings they write, so edits made after them survive a
- * reload. */
+/* Only the guitarist's decisions live here. The feel a style plays with
+ * (strum, ring, vibrato, neck position...) is HATCHET's to show and edit:
+ * the style sends it there as overrides.
+ *
+ * Order is the order state is restored in: Style (which writes the settings
+ * below it and picks its first pattern) comes before Pattern, and both before
+ * what they write, so edits made after them survive a reload. */
 static const param_def_t PARAMS[] = {
     {"mode",       "Mode",        K_ENUM,  0,   2,   2, NULL},
-    {"link",       "Set Style",   K_ENUM,  0,   1,   1, NULL},
-    {"pattern",    "Pattern",     K_ENUM,  0,   N_PATTERNS - 1, 0, NULL},
     {"style",      "Style",       K_ENUM,  0,   N_STYLES - 1, 0, NULL},
+    {"pattern",    "Pattern",     K_ENUM,  0,   STYLE_PATTERNS - 1, 0, NULL},
     {"section",    "Section",     K_ENUM,  0,   1,   1, NULL},
     {"intensity",  "Intensity",   K_INT,   0, 100,  50, "%"},
     {"swing",      "Swing",       K_INT,   0,  75,   0, "%"},
@@ -268,36 +290,22 @@ static const param_def_t PARAMS[] = {
     {"bpm",        "Tempo",       K_INT,  40, 240, 120, "bpm"},
     {"key",        "Key",         K_ENUM,  0,  13,   0, NULL},
     {"scale",      "Scale",       K_ENUM,  0,  N_SCALES - 1, 0, NULL},
-    /* how the guitarist frets it */
+    /* the hands */
+    {"stroke",     "Picking",     K_ENUM,  0,   3,   0, NULL},
     {"voicing",    "Low Voicing", K_ENUM,  0,   5,   0, NULL},
     {"voicing_hi", "High Voicing",K_ENUM,  0,   5,   0, NULL},
     {"voice_split","Voice Split", K_INT,   0, 127,  60, NULL},
     {"lift",       "Lift Chords", K_ENUM,  0,   1,   0, NULL},
-    {"drones",     "Drones",      K_ENUM,  0,   1,   0, NULL},
     {"legato",     "Legato",      K_ENUM,  0,   1,   1, NULL},
     /* muting and length */
     {"mute_rule",  "Mute Rule",   K_ENUM,  0,   2,   0, NULL},
-    {"mute_dep",   "Mute Depth",  K_INT,   0, 100,  55, "%"},
+    {"mute_dep",   "Chug Depth",  K_INT,   0, 100,  55, "%"},
     {"accent",     "Accent Vel",  K_INT,   1, 127, 100, NULL},
     {"split",      "Mute Below",  K_INT,   0, 127,  52, NULL},
     {"ghost",      "Ghosts",      K_ENUM,  0,   1,   0, NULL},
     {"ghost_vel",  "Ghost Vel",   K_INT,   1, 127,  55, NULL},
-    {"choke",      "Choke",       K_INT,   0, 250,   0, "ms"},
-    {"choke_on",   "Choke On",    K_ENUM,  0,   2,   0, NULL},
-    /* the picking hand */
-    {"stroke",     "Stroke",      K_ENUM,  0,   3,   0, NULL},
-    {"strum",      "Strum",       K_ENUM,  0,   1,   1, NULL},
-    {"strum_spd",  "Strum Speed", K_INT,   0, 100,  50, "%"},
-    {"strum_rng",  "Strum Range", K_ENUM,  0,   2,   0, NULL},
-    {"up_rng",     "Up Range",    K_ENUM,  0,   1,   0, NULL},
-    {"roll",       "Roll",        K_INT,   0, 150,   0, "ms"},
-    {"ring",       "Ring",        K_INT,   0, 100,   0, "%"},
-    /* the fretting hand */
-    {"position",   "Position",    K_ENUM,  0,   1,   0, NULL},
-    {"handpos",    "Hand Pos",    K_ENUM,  0,   1,   1, NULL},
-    {"vib",        "Vibrato",     K_INT,   0, 100,   0, "%"},
-    {"vib_rate",   "Vib Rate",    K_INT,   2,   9,   5, "Hz"},
-    {"vib_dly",    "Vib Delay",   K_INT,   0, 1000, 300, "ms"},
+    {"choke",      "Stab Length", K_INT,   0, 250,   0, "ms"},
+    {"choke_on",   "Stab On",     K_ENUM,  0,   2,   0, NULL},
 };
 #define N_PARAMS ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -311,21 +319,16 @@ static const char *kVoicingOpts[]  = {"As Played", "Power 5", "Power 8", "Octave
 static const char *kMuteRuleOpts[] = {"None", "Soft Muted", "Low Muted"};
 static const char *kChokeOnOpts[]  = {"All", "Chords", "Upstrokes"};
 static const char *kStrokeOpts[]   = {"Alternate", "Down Only", "Beat 8ths", "Beat 16ths"};
-static const char *kStrumRngOpts[] = {"All", "Low 3", "High 4"};
-static const char *kUpRngOpts[]    = {"All", "High 3"};
-static const char *kPositionOpts[] = {"Open", "Up Neck"};
-static const char *kPatternOpts[N_PATTERNS];
 static const char *kStyleOpts[N_STYLES];
 
 static int enum_opts(const char *key, const char *const **opts) {
     static const struct { const char *key; const char *const *opts; int n; } t[] = {
-        {"mode", kModeOpts, 3}, {"pattern", kPatternOpts, N_PATTERNS}, {"style", kStyleOpts, N_STYLES},
-        {"section", kSectionOpts, 2}, {"link", kOffOn, 2}, {"latch", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
+        {"mode", kModeOpts, 3}, {"style", kStyleOpts, N_STYLES},
+        {"section", kSectionOpts, 2}, {"latch", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
         {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"scale", kScaleOpts, N_SCALES},
-        {"voicing", kVoicingOpts, 6}, {"voicing_hi", kVoicingOpts, 6}, {"lift", kOffOn, 2}, {"drones", kOffOn, 2},
+        {"voicing", kVoicingOpts, 6}, {"voicing_hi", kVoicingOpts, 6}, {"lift", kOffOn, 2},
         {"legato", kOffOn, 2}, {"mute_rule", kMuteRuleOpts, 3}, {"ghost", kOffOn, 2}, {"choke_on", kChokeOnOpts, 3},
-        {"stroke", kStrokeOpts, 4}, {"strum", kOffOn, 2}, {"strum_rng", kStrumRngOpts, 3}, {"up_rng", kUpRngOpts, 2},
-        {"position", kPositionOpts, 2}, {"handpos", kOffOn, 2},
+        {"stroke", kStrokeOpts, 4},
     };
     for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) if (!strcmp(key, t[i].key)) { *opts = t[i].opts; return t[i].n; }
     *opts = NULL; return 0;
@@ -335,8 +338,9 @@ static int pidx(const char *key) {
     return -1;
 }
 
-/* The feel HATCHET is told to play with, as overrides: PLAYER's setting, the
- * CC, and how a value becomes 0-127. */
+/* The feel HATCHET is told to play with, as overrides: the style's value
+ * (kStyleBase + the style's own), the CC, and how a value becomes 0-127.
+ * Legato is the one PLAYER also shows: it decides harmonized hammer-ons. */
 enum Scale7 { V_PCT, V_ONOFF, V_ROLL, V_RATE, V_DELAY, V_RANGE };
 static const struct { const char *key; int cc; Scale7 how; } kFeel[] = {
     {"strum_spd", CC_STRUM_SPEED, V_PCT},   {"vib", CC_VIBRATO, V_PCT},        {"drones", CC_DRONES, V_ONOFF},
@@ -388,7 +392,8 @@ typedef struct {
     int      group_active; uint64_t group_start;
     int      next_up;
     uint64_t idle_since;
-    /* the feel overrides still to send */
+    /* the feel the style sends HATCHET, and what is still to send */
+    int      feel[16];
     uint32_t feel_dirty;
     /* key */
     int      root, steps;                     /* -1 = no key / no seven-note scale  */
@@ -405,6 +410,14 @@ static float rnd01(player_t *p) {
 
 static void set_value(player_t *p, int i, int v);
 
+static int feel_index(const char *key) {
+    for (int f = 0; f < N_FEEL; f++) if (!strcmp(kFeel[f].key, key)) return f;
+    return -1;
+}
+static int feel_get(const player_t *p, int f) {
+    return !strcmp(kFeel[f].key, "legato") ? val(p, "legato") : p->feel[f];
+}
+
 static void apply_style(player_t *p, int style) {
     if (style < 0 || style >= N_STYLES || !kStyles[style].set) return;   /* Custom */
     for (int pass = 0; pass < 2; pass++) {
@@ -417,25 +430,34 @@ static void apply_style(player_t *p, int style) {
             if (*s != '=') break;
             int v = atoi(++s);
             while (*s && *s != ' ') s++;
-            int i = pidx(key);
+            int i = pidx(key), f = feel_index(key);
             if (i >= 0) set_value(p, i, v);
+            else if (f >= 0) { p->feel[f] = v; p->feel_dirty |= 1u << f; }
         }
     }
 }
 
 static void set_value(player_t *p, int i, int v) {
     const param_def_t *d = &PARAMS[i];
+    if (!strcmp(d->key, "pattern")) {
+        int n = style_pattern_count(val(p, "style"));
+        if (v >= n) v = n - 1;
+    }
     if (v < d->min) v = d->min;
     if (v > d->max) v = d->max;
     p->value[i] = v;
-    for (int f = 0; f < N_FEEL; f++) if (!strcmp(kFeel[f].key, d->key)) p->feel_dirty |= 1u << f;
-    if (!strcmp(d->key, "style")) apply_style(p, v);
+    int f = feel_index(d->key);
+    if (f >= 0) p->feel_dirty |= 1u << f;
+    if (!strcmp(d->key, "style")) {
+        /* a style brings its settings, its feel, and its first pattern */
+        apply_style(p, v);
+        set_value(p, pidx("pattern"), 0);
+    }
     if (!strcmp(d->key, "pattern")) {
-        /* A pattern brings its own feel: its swing, and (Set Style) the style
-         * it was written for. Both stay editable. */
-        p->value[pidx("swing")] = abs(kPatterns[v].swing);
-        p->value[pidx("swing_on")] = kPatterns[v].swing < 0 ? 1 : 0;
-        if (val(p, "link")) set_value(p, pidx("style"), kPatterns[v].style);
+        /* a pattern brings its swing (still editable) */
+        const pattern_t *pt = &kPatterns[style_pattern(val(p, "style"), v)];
+        p->value[pidx("swing")] = abs(pt->swing);
+        p->value[pidx("swing_on")] = pt->swing < 0 ? 1 : 0;
     }
 }
 
@@ -748,7 +770,7 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
         p->next_step = (int64_t)ceil(now * 4.0 - 1e-9);   /* the transport jumped: rejoin it */
     p->last_beat = now;
 
-    const char *steps = kPatterns[val(p, "pattern")].steps;
+    const char *steps = kPatterns[style_pattern(val(p, "style"), val(p, "pattern"))].steps;
     int len = (int)strlen(steps);
     int guard = 0;
     while (step_time(p, p->next_step) <= now + 1e-9 && guard++ < 4) {
@@ -769,11 +791,10 @@ static void *create_instance(const char *module_dir, const char *config_json) {
     (void)module_dir; (void)config_json;
     player_t *p = new (std::nothrow) player_t();
     if (!p) return NULL;
-    for (int i = 0; i < N_PATTERNS; i++) kPatternOpts[i] = kPatterns[i].name;
     for (int i = 0; i < N_STYLES; i++) kStyleOpts[i] = kStyles[i].name;
     memset(p, 0, sizeof *p);
     for (int i = 0; i < N_PARAMS; i++) p->value[i] = PARAMS[i].def;
-    set_value(p, pidx("pattern"), 0);                /* its swing and, with Set Style, its style */
+    set_value(p, pidx("style"), 0);                  /* Natural: its settings, feel and first pattern */
     p->mode_was = -1;
     p->last_beat = -1.0;
     p->feel_dirty = (1u << N_FEEL) - 1;
@@ -849,7 +870,7 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
     /* The feel, with whatever room the notes left. */
     for (int f = 0; mode != 0 && p->feel_dirty && f < N_FEEL && o.n < o.max; f++)
         if (p->feel_dirty & (1u << f)) {
-            cc(p, &o, kFeel[f].cc, feel_value(val(p, kFeel[f].key), kFeel[f].how));
+            cc(p, &o, kFeel[f].cc, feel_value(feel_get(p, f), kFeel[f].how));
             p->feel_dirty &= ~(1u << f);
         }
     p->now += (uint64_t)frames;
@@ -857,8 +878,26 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
 }
 
 /* ---- parameters / hierarchy ---- */
-static int param_json(char *buf, int len, int i) {
+/* The Pattern knob's options are the CURRENT style's patterns, so they change
+ * with Style. The UI reads them live (chain_params, plugin first) and shows
+ * whatever name get_param returns. module.json (written by tools/dump_params
+ * with g_disk set) carries numbered placeholders for the full range, so the
+ * host's table admits every index. */
+static int g_disk = 0;
+
+static int param_json(const player_t *p, char *buf, int len, int i) {
     const param_def_t *d = &PARAMS[i];
+    if (!strcmp(d->key, "pattern")) {
+        int n = snprintf(buf, len, "{\"key\":\"pattern\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", d->name);
+        int style = p ? p->value[pidx("style")] : 0;
+        int count = g_disk ? STYLE_PATTERNS : style_pattern_count(style);
+        for (int k = 0; k < count && n < len; k++) {
+            if (g_disk) n += snprintf(buf + n, len - n, "%s\"%d\"", k ? "," : "", k + 1);
+            else n += snprintf(buf + n, len - n, "%s\"%s\"", k ? "," : "", kPatterns[style_pattern(style, k)].name);
+        }
+        if (n < len) n += snprintf(buf + n, len - n, "],\"default\":0}");
+        return n;
+    }
     if (d->kind == K_ENUM) {
         const char *const *opts; int no = enum_opts(d->key, &opts);
         int n = snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", d->key, d->name);
@@ -869,11 +908,11 @@ static int param_json(char *buf, int len, int i) {
     return snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"int\",\"min\":%d,\"max\":%d,\"default\":%d,\"step\":1%s%s%s}",
                     d->key, d->name, d->min, d->max, d->def, d->unit ? ",\"unit\":\"" : "", d->unit ? d->unit : "", d->unit ? "\"" : "");
 }
-static int build_params_json(char *buf, int len) {
+static int build_params_json(const player_t *p, char *buf, int len) {
     int n = snprintf(buf, len, "[");
     for (int i = 0; i < N_PARAMS && n < len - 1024; i++) {
         if (i) n += snprintf(buf + n, len - n, ",");
-        n += param_json(buf + n, len - n, i);
+        n += param_json(p, buf + n, len - n, i);
     }
     n += snprintf(buf + n, len - n, "]");
     return n;
@@ -882,16 +921,14 @@ static int build_params_json(char *buf, int len) {
 /* Pages. Each parameter is on exactly one page, typed, so the host's table
  * (built from every level) has each once. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
-    {"root",   "HATCHET PLAYER", {"mode", "style", "pattern", "section", "intensity", "humanize", "latch", "link", NULL}},
-    {"song",   "Song",           {"tempo_src", "bpm", "key", "scale", "swing", "swing_on", NULL}},
-    {"voice",  "Voicing",        {"voicing", "voicing_hi", "voice_split", "lift", "drones", "legato", NULL}},
+    {"root",   "HATCHET PLAYER", {"mode", "style", "pattern", "section", "intensity", "swing", "humanize", "latch", NULL}},
+    {"song",   "Song",           {"tempo_src", "bpm", "key", "scale", "swing_on", NULL}},
+    {"hands",  "Hands",          {"stroke", "voicing", "voicing_hi", "voice_split", "lift", "legato", NULL}},
     {"mute",   "Muting",         {"mute_rule", "mute_dep", "accent", "split", "ghost", "ghost_vel", "choke", "choke_on", NULL}},
-    {"pick",   "Picking",        {"stroke", "strum", "strum_spd", "strum_rng", "up_rng", "roll", "ring", NULL}},
-    {"fret",   "Fretting",       {"position", "handpos", "vib", "vib_rate", "vib_dly", NULL}},
 };
 #define N_PAGES ((int)(sizeof(kPages) / sizeof(kPages[0])))
 
-static int build_hierarchy(char *buf, int len) {
+static int build_hierarchy(const player_t *p, char *buf, int len) {
     int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{");
     for (int g = 0; g < N_PAGES && n < len - 2048; g++) {
         n += snprintf(buf + n, len - n, "%s\"%s\":{\"%s\":\"%s\",\"params\":[", g ? "," : "", kPages[g].id,
@@ -899,7 +936,7 @@ static int build_hierarchy(char *buf, int len) {
         int k = 0;
         for (; kPages[g].keys[k]; k++) {
             if (k) n += snprintf(buf + n, len - n, ",");
-            n += param_json(buf + n, len - n, pidx(kPages[g].keys[k]));
+            n += param_json(p, buf + n, len - n, pidx(kPages[g].keys[k]));
         }
         if (g == 0)
             for (int s = 1; s < N_PAGES; s++)
@@ -912,17 +949,45 @@ static int build_hierarchy(char *buf, int len) {
     return n;
 }
 
+/* A pattern by name: one of the current style's, or (any style) its full
+ * "Style: Rhythm" name or the name it had before 2026-10-14 — those also
+ * choose its style. Returns 1 if found. */
+static int set_pattern_by_name(player_t *p, const char *v) {
+    int style = val(p, "style"), n = style_pattern_count(style);
+    for (int k = 0; k < n; k++)
+        if (!strcmp(v, kPatterns[style_pattern(style, k)].name)) { set_value(p, pidx("pattern"), k); return 1; }
+    for (int g = 0; g < N_PATTERNS; g++) {
+        char full[64]; snprintf(full, sizeof full, "%s: %s", kStyles[kPatterns[g].style].name, kPatterns[g].name);
+        if (!strcmp(v, full) || !strcmp(v, kPatterns[g].old)) {
+            set_value(p, pidx("style"), kPatterns[g].style);
+            set_value(p, pidx("pattern"), local_index(g));
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void set_param(void *inst, const char *key, const char *v) {
     player_t *p = (player_t *)inst;
     if (!p || !key || !v) return;
     if (!strcmp(key, "state")) {
-        int old = strstr(v, "\"v\":") == NULL;        /* before Shape: mode 1 was "Play" */
+        const char *ver = strstr(v, "\"v\":");
+        int version = ver ? atoi(ver + 4) : 1;
+        /* Before v3 "pattern" indexed the whole pattern list and Set Style
+         * picked its style: that pattern's style wins, then its place in it. */
+        int old_pattern = -1;
         for (int i = 0; i < N_PARAMS; i++) {
             char s[40]; snprintf(s, sizeof s, "\"%s\":", PARAMS[i].key);
             const char *q = strstr(v, s);
             if (!q) continue;
             int x = atoi(q + strlen(s));
-            if (old && !strcmp(PARAMS[i].key, "mode") && x == 1) x = 2;
+            if (version < 2 && !strcmp(PARAMS[i].key, "mode") && x == 1) x = 2;   /* "Play" */
+            if (version < 3 && !strcmp(PARAMS[i].key, "pattern")) {
+                old_pattern = x < 0 ? 0 : (x >= N_PATTERNS ? N_PATTERNS - 1 : x);
+                set_value(p, pidx("style"), kPatterns[old_pattern].style);
+                x = local_index(old_pattern);
+            }
+            if (version < 3 && !strcmp(PARAMS[i].key, "style") && old_pattern >= 0) continue;
             set_value(p, i, x);
         }
         read_key(p);
@@ -930,6 +995,10 @@ static void set_param(void *inst, const char *key, const char *v) {
     }
     int i = pidx(key);
     if (i < 0) return;
+    if (!strcmp(key, "pattern")) {
+        if (!set_pattern_by_name(p, v)) set_value(p, i, atoi(v));
+        return;
+    }
     if (PARAMS[i].kind == K_ENUM) {
         const char *const *opts; int no = enum_opts(key, &opts);
         for (int k = 0; k < no; k++) if (!strcmp(v, opts[k])) { set_value(p, i, k); goto done; }
@@ -942,10 +1011,10 @@ done:
 static int get_param(void *inst, const char *key, char *buf, int len) {
     player_t *p = (player_t *)inst;
     if (!p || !key || !buf || len <= 0) return -1;
-    if (!strcmp(key, "ui_hierarchy")) return build_hierarchy(buf, len);
-    if (!strcmp(key, "chain_params")) return build_params_json(buf, len);
+    if (!strcmp(key, "ui_hierarchy")) return build_hierarchy(p, buf, len);
+    if (!strcmp(key, "chain_params")) return build_params_json(p, buf, len);
     if (!strcmp(key, "state")) {
-        int n = snprintf(buf, len, "{\"v\":2");
+        int n = snprintf(buf, len, "{\"v\":3");
         for (int i = 0; i < N_PARAMS; i++) n += snprintf(buf + n, len - n, ",\"%s\":%d", PARAMS[i].key, p->value[i]);
         n += snprintf(buf + n, len - n, "}");
         return n;
@@ -962,6 +1031,8 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
     if (!strcmp(key, "tempo_now")) return snprintf(buf, len, "%.1f", tempo(p));
     int i = pidx(key);
     if (i < 0) return -1;
+    /* the pattern by its name: the UI shows what this returns as-is */
+    if (!strcmp(key, "pattern")) return snprintf(buf, len, "%s", kPatterns[style_pattern(val(p, "style"), p->value[i])].name);
     return snprintf(buf, len, "%d", p->value[i]);
 }
 

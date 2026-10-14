@@ -143,20 +143,35 @@ int main() {
     check(balanced(), "six-note chords on every 16th: no note is left hanging");
 
     for (int i = 0; i < N_PATTERNS; i++) {
-        fresh(); api->set_param(inst, "pattern", kPatterns[i].name); chord_on({52, 56, 59, 64}); run(4.0);
+        fresh(); api->set_param(inst, "pattern", kPatterns[i].old); chord_on({52, 56, 59, 64}); run(4.0);
         chord_off({52, 56, 59, 64}); run(0.5);
         if (count(0x90) == 0 || !balanced()) { printf("FAIL  pattern %s\n", kPatterns[i].name); fails++; }
     }
     check(true, "every pattern plays and releases cleanly (failures listed above)");
 
-    fresh(); api->set_param(inst, "pattern", "Stax 2 and 4"); api->set_param(inst, "swing", "33"); api->set_param(inst, "ring", "77");
+    fresh(); api->set_param(inst, "style", "Stax"); api->set_param(inst, "pattern", "Picked Figure"); api->set_param(inst, "swing", "33"); api->set_param(inst, "mute_dep", "77");
     char st[2048]; api->get_param(inst, "state", st, sizeof st);
-    fresh(); api->set_param(inst, "state", st); char b[64];
-    api->get_param(inst, "pattern", b, sizeof b); int pat = atoi(b); api->get_param(inst, "swing", b, sizeof b); int sw = atoi(b);
-    api->get_param(inst, "ring", b, sizeof b);
-    check(!strcmp(kPatterns[pat].name, "Stax 2 and 4") && sw == 33 && atoi(b) == 77, "state: pattern, and a swing and a ring edited after it, all come back");
-    fresh(); api->set_param(inst, "state", "{\"mode\":1,\"pattern\":3}"); api->get_param(inst, "mode", b, sizeof b);
+    fresh(); api->set_param(inst, "state", st); char b[64], b2[64];
+    api->get_param(inst, "pattern", b, sizeof b); api->get_param(inst, "swing", b2, sizeof b2); int sw = atoi(b2);
+    api->get_param(inst, "mute_dep", b2, sizeof b2);
+    check(!strcmp(b, "Picked Figure") && val((player_t *)inst, "style") == S_STAX && sw == 33 && atoi(b2) == 77, "state: style, pattern, and a swing and chug depth edited after them, all come back");
+    fresh(); api->set_param(inst, "state", "{\"mode\":1,\"pattern\":3}"); api->get_param(inst, "mode", b, sizeof b); api->get_param(inst, "pattern", b2, sizeof b2);
     check(atoi(b) == 2, "a state saved before Shape existed: its Play mode loads as Pattern");
+    check(val((player_t *)inst, "style") == S_POPPUNK && !strcmp(b2, "16th Down-Up"), "... and its pattern (Buzzcocks 16ths) loads as Pop-Punk's 16th Down-Up");
+    fresh(); api->set_param(inst, "state", "{\"v\":2,\"mode\":2,\"link\":1,\"pattern\":18,\"style\":15,\"mute_dep\":66}"); api->get_param(inst, "pattern", b, sizeof b);
+    check(val((player_t *)inst, "style") == S_NWOBHM && !strcmp(b, "Gallop") && val((player_t *)inst, "mute_dep") == 66, "a v2 state (Maiden Gallop, an edited mute depth) loads as NWOBHM: Gallop, its edit kept");
+
+    /* ---- Style -> Pattern ---- */
+    fresh(); api->set_param(inst, "style", "Hard Rock"); api->get_param(inst, "pattern", b, sizeof b);
+    check(!strcmp(b, "Riff with Rests"), "choosing a style picks its first pattern, shown by name");
+    { char cp[8192]; api->get_param(inst, "chain_params", cp, sizeof cp);
+      check(strstr(cp, "\"options\":[\"Riff with Rests\",\"Ring Out\",\"Shuffle\"]") != NULL, "the Pattern knob lists only the style's own patterns"); }
+    api->set_param(inst, "pattern", "2"); api->get_param(inst, "pattern", b, sizeof b); check(!strcmp(b, "Shuffle"), "Pattern by index within the style");
+    api->get_param(inst, "swing", b, sizeof b); check(atoi(b) == 66 && val((player_t *)inst, "swing_on") == 1, "... and it brings its swing (a shuffle)");
+    api->set_param(inst, "pattern", "7"); api->get_param(inst, "pattern", b, sizeof b); check(!strcmp(b, "Shuffle"), "an index past the style's patterns stops at its last");
+    fresh(); api->set_param(inst, "style", "Shred-lite"); api->get_param(inst, "pattern", b, sizeof b); check(!strcmp(b, "Downstrums"), "a style with no patterns of its own plays Natural's");
+    api->set_param(inst, "pattern", "NWOBHM: Gallop"); api->get_param(inst, "pattern", b, sizeof b);
+    check(val((player_t *)inst, "style") == S_NWOBHM && !strcmp(b, "Gallop"), "a full \"Style: Pattern\" name chooses both");
 
     fresh(); api->set_param(inst, "pattern", "Punk 8ths"); api->set_param(inst, "voicing", "Power 5");
     send(0x90, 40, 100); run(1.0); { int n47 = count(0x90, 47), n40 = count(0x90, 40);
@@ -172,8 +187,10 @@ int main() {
     /* ---- the feel HATCHET is told ---- */
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Ethereal"); run(0.1);
     check(last_cc(CC_RING) == 127 && last_cc(CC_ROLL) == (60 * 127 + 75) / 150 && last_cc(CC_DRONES) == 127, "Style Ethereal: HATCHET is told Ring 100, Roll 60 ms, Drones on");
-    size_t m0 = evs.size(); api->set_param(inst, "ring", "40"); run(0.05);
-    check(last_cc(CC_RING, m0) == (40 * 127 + 50) / 100 && count(0xB0) - 0 > 0 && since(m0).size() == 1, "editing one feel setting sends just that one");
+    size_t m0 = evs.size(); api->set_param(inst, "legato", "Off"); run(0.05);
+    check(last_cc(CC_LEGATO, m0) == 0 && since(m0).size() == 1, "editing Legato sends just that one");
+    m0 = evs.size(); api->set_param(inst, "style", "Goth"); run(0.05);
+    check(last_cc(CC_RING, m0) == (80 * 127 + 50) / 100 && last_cc(CC_ROLL, m0) == (12 * 127 + 75) / 150, "changing style sends the new style's feel (Goth: Ring 80, Roll 12)");
     m0 = evs.size(); api->set_param(inst, "mode", "Off"); run(0.05);
     check(last_cc(CC_CLEAR_FEEL, m0) == 0, "Mode Off hands HATCHET its own settings back (CC 119)");
 

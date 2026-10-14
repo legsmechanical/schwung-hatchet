@@ -283,6 +283,21 @@ int main() {
     for (int k = 0; k < 40; k++) { chord_on({40, 47, 52, 55, 59, 64}); run(0.01); chord_off({40, 47, 52, 55, 59, 64}); run(0.01); }
     check(balanced(), "Shape: forty six-note hits in a row, nothing left hanging");
 
+    /* ---- a preset carries the rig: guitar from tick, amp with the next note ---- */
+    fresh(); api->set_param(inst, "state", "{\"v\":4,\"sty\":\"Thrash\",\"pat\":\"1A Downpicked 16ths\",\"mode\":2,\"g_pickup\":5,\"g_strike\":75,\"a_voice\":5,\"a_gain\":60,\"a_level\":-6}");
+    run(0.05);
+    check(last_cc(20) == 5 && last_cc(118) == (75 * 127 + 50) / 100, "a preset's guitar reaches HATCHET from tick: Pickup HB Bridge, Pick Hard 75");
+    check(last_cc(85) < 0, "... its amp settings are not sent from tick (the amp never sees tick output)");
+    m0 = evs.size(); send(0x90, 40, 100);
+    { int v85 = -1, v86 = -1, v12 = -1; for (auto &e : since(m0)) if ((e.s & 0xF0) == 0xB0) { if (e.a == 85) v85 = e.b; if (e.a == 86) v86 = e.b; if (e.a == 12) v12 = e.b; }
+      check(v85 == 5 && v86 == (60 * 127 * 2 + 100) / 200 && v12 == (18 * 127 * 2 + 36) / 72, "the first note after it returns the amp settings with it (Heavy, Gain 60, Level -6)"); }
+    send(0x80, 40, 0); m0 = evs.size(); send(0x90, 40, 100);
+    { bool again = false; for (auto &e : since(m0)) if ((e.s & 0xF0) == 0xB0 && e.a == 85) again = true;
+      check(!again, "... once: later notes leave the amp to you"); }
+    send(0x80, 40, 0); run(0.1);
+    api->get_param(inst, "state", st, sizeof st);
+    check(strstr(st, "\"g_pickup\":5") && strstr(st, "\"a_voice\":5") && !strstr(st, "\"a_bass\""), "the rig is saved with PLAYER's state (only what the preset said)");
+
     /* ---- the song, from the host ---- */
     fresh(); char kn[64];
     api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "Off"), "Key Host, a host that does not provide it (dAVEBOx today): no key");

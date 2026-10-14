@@ -335,6 +335,30 @@ static const struct { const char *key; int cc; Scale7 how; } kFeel[] = {
     {"strum", CC_STRUM, V_ONOFF},
 };
 #define N_FEEL ((int)(sizeof(kFeel) / sizeof(kFeel[0])))
+
+/* A preset can carry the whole rig. The GUITAR settings go to HATCHET as
+ * overrides from tick, like the feel. The AMP settings go to HATCHET AMP with
+ * the next note after a preset loads: both hosts give an audio effect what a
+ * MIDI effect returns when a note arrives (never what it sends from tick), so
+ * the amp has changed before that note sounds. Saved in state as g_<key> and
+ * a_<key>; not on PLAYER's pages (the knobs are HATCHET's and the amp's). */
+static const struct { const char *key; int cc; int max; } kGuitar[] = {     /* value 0..max */
+    {"pickup", 20, 10}, {"pickpos", 3, 100}, {"tone", 105, 100}, {"bright", 116, 100},
+    {"loose", 117, 100}, {"strike", 118, 100},
+};
+#define N_GUITAR ((int)(sizeof(kGuitar) / sizeof(kGuitar[0])))
+static const struct { const char *key; int cc; int lo, hi; } kAmp[] = {      /* value lo..hi */
+    {"voice", 85, 0, 5}, {"gain", 86, 0, 100}, {"bass", 87, 0, 100}, {"mid", 89, 0, 100},
+    {"treble", 90, 0, 100}, {"presence", 9, 0, 100}, {"cab", 14, 0, 7}, {"width", 15, 0, 100},
+    {"level", 12, -24, 12},
+};
+#define N_AMP ((int)(sizeof(kAmp) / sizeof(kAmp[0])))
+#define UNSET (-1000)
+static int guitar_cc_value(int g, int v) { return kGuitar[g].max == 100 ? (v * 127 + 50) / 100 : v; }
+static int amp_cc_value(int k, int v) {
+    if (!strcmp(kAmp[k].key, "voice") || !strcmp(kAmp[k].key, "cab")) return v;
+    return ((v - kAmp[k].lo) * 127 * 2 + (kAmp[k].hi - kAmp[k].lo)) / (2 * (kAmp[k].hi - kAmp[k].lo));
+}
 static int feel_value(int v, Scale7 how) {
     switch (how) {
         case V_PCT:   return (v * 127 + 50) / 100;
@@ -381,6 +405,10 @@ typedef struct {
     /* the feel the style sends HATCHET, and what is still to send */
     int      feel[16];
     uint32_t feel_dirty;
+    /* the rig a preset carries (UNSET where it does not say) */
+    int      guitar[8], amp[12];
+    uint32_t guitar_dirty;
+    int      amp_pending;                     /* send the amp settings with the next note */
     /* key */
     int      root, steps;                     /* -1 = no key / no seven-note scale  */
     int      info_tick;
@@ -832,6 +860,8 @@ static void *create_instance(const char *module_dir, const char *config_json) {
     p->mode_was = -1;
     p->last_beat = -1.0;
     p->feel_dirty = (1u << N_FEEL) - 1;
+    for (int g = 0; g < N_GUITAR; g++) p->guitar[g] = UNSET;
+    for (int k = 0; k < N_AMP; k++) p->amp[k] = UNSET;
     p->rng = 0x2545F491u;
     read_key(p);              /* the first host read here, not on the audio thread */
     return p;
@@ -855,9 +885,15 @@ static int process_midi(void *inst, const uint8_t *in, int len, uint8_t out_msgs
     }
     p->channel = in[0] & 0x0F;
     int note = in[1], on = (st == 0x90 && in[2] > 0);
+    out_t o = {out_msgs, out_lens, 0, max_out};
+    if (on && p->amp_pending) {                     /* the amp a preset set: reaches HATCHET AMP from here, not from tick */
+        for (int k = 0; k < N_AMP; k++)
+            if (p->amp[k] != UNSET) cc(p, &o, kAmp[k].cc, amp_cc_value(k, p->amp[k]));
+        p->amp_pending = 0;
+    }
     if (mode == 1) {                                   /* Shape: played at the next block, with the rest of its chord */
         if (p->nqueue < QUEUE) p->queue[p->nqueue++] = (ev_t){(uint8_t)on, (uint8_t)note, in[2]};
-        return 0;
+        return o.n;
     }
     if (on) {
         if (p->nheld == 0 && val(p, "latch")) p->nchord = 0;   /* a new hand on the keys: a new chord */
@@ -874,7 +910,7 @@ static int process_midi(void *inst, const uint8_t *in, int len, uint8_t out_msgs
             memcpy(p->chord, p->held, sizeof(int) * (size_t)p->nheld);
         }
     }
-    return 0;   /* notes are the player's to play, not passed on */
+    return o.n;   /* notes are the player's to play, not passed on (amp settings may be) */
 }
 
 static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], int out_lens[], int max_out) {
@@ -893,7 +929,7 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
             p->nheld = p->nchord = 0; p->playing = 0;
         }
         if (mode == 0) { if (p->mode_was >= 0) cc(p, &o, CC_CLEAR_FEEL, 0); }
-        else p->feel_dirty = (1u << N_FEEL) - 1;
+        else { p->feel_dirty = (1u << N_FEEL) - 1; p->guitar_dirty = (1u << N_GUITAR) - 1; }
         p->mode_was = mode;
     }
     if (++p->info_tick >= 32) { p->info_tick = 0; read_key(p); }   /* ~10 times a second */
@@ -901,7 +937,12 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
     if (mode == 1) shape_tick(p, &o);
     if (mode == 2) pattern_tick(p, &o, frames, sr);
 
-    /* The feel, with whatever room the notes left. */
+    /* The guitar a preset set, then the feel, with whatever room the notes left. */
+    for (int g = 0; mode != 0 && p->guitar_dirty && g < N_GUITAR && o.n < o.max; g++)
+        if (p->guitar_dirty & (1u << g)) {
+            if (p->guitar[g] != UNSET) cc(p, &o, kGuitar[g].cc, guitar_cc_value(g, p->guitar[g]));
+            p->guitar_dirty &= ~(1u << g);
+        }
     for (int f = 0; mode != 0 && p->feel_dirty && f < N_FEEL && o.n < o.max; f++)
         if (p->feel_dirty & (1u << f)) {
             cc(p, &o, kFeel[f].cc, feel_value(feel_get(p, f), kFeel[f].how));
@@ -1052,6 +1093,20 @@ static void set_param(void *inst, const char *key, const char *v) {
         }
         if (style >= 0) set_value(p, pidx("style"), style);
         if (pat[0] && style >= 0) choose_pattern(p, style, pat);
+        for (int g = 0; g < N_GUITAR; g++) {
+            char k[24]; snprintf(k, sizeof k, "\"g_%s\":", kGuitar[g].key);
+            const char *q = strstr(v, k);
+            p->guitar[g] = q ? atoi(q + strlen(k)) : UNSET;
+            if (q) p->guitar_dirty |= 1u << g;
+        }
+        int any_amp = 0;
+        for (int k2 = 0; k2 < N_AMP; k2++) {
+            char k[24]; snprintf(k, sizeof k, "\"a_%s\":", kAmp[k2].key);
+            const char *q = strstr(v, k);
+            p->amp[k2] = q ? atoi(q + strlen(k)) : UNSET;
+            if (q) any_amp = 1;
+        }
+        p->amp_pending = any_amp;
         for (int i = 0; i < N_PARAMS; i++) {
             if (!strcmp(PARAMS[i].key, "style") || !strcmp(PARAMS[i].key, "pattern")) continue;
             char s[40]; snprintf(s, sizeof s, "\"%s\":", PARAMS[i].key);
@@ -1090,6 +1145,10 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
         for (int i = 0; i < N_PARAMS; i++)
             if (strcmp(PARAMS[i].key, "style") && strcmp(PARAMS[i].key, "pattern"))
                 n += snprintf(buf + n, len - n, ",\"%s\":%d", PARAMS[i].key, p->value[i]);
+        for (int g = 0; g < N_GUITAR; g++)
+            if (p->guitar[g] != UNSET) n += snprintf(buf + n, len - n, ",\"g_%s\":%d", kGuitar[g].key, p->guitar[g]);
+        for (int k = 0; k < N_AMP; k++)
+            if (p->amp[k] != UNSET) n += snprintf(buf + n, len - n, ",\"a_%s\":%d", kAmp[k].key, p->amp[k]);
         n += snprintf(buf + n, len - n, "}");
         return n;
     }

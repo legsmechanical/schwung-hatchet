@@ -230,6 +230,36 @@ int main() {
       check(!stray, "Drones: nothing but the chord's own notes");
       midi(0x80, 52, 0); midi(0x80, 56, 0); midi(0x80, 59, 0); render_ms(40); check(held_count(h) == 0, "Drones stop with the chord"); }
 
+    /* ---- control protocol ---- */
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      midi(0xB0, 20, 2); check(val(h, "style") == 2, "CC 20 chooses a style (2 = Punk)");
+      midi(0xB0, 20, 0);
+      midi(0xB0, 21, 100); midi(0x90, 57, 100); render_ms(5); int s57 = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 57) s57 = s;
+      check(s57 >= 0 && (h->s[s57].ev_active ? h->s[s57].ev_up : (int)*h->s[s57].z_pick_up) == 1, "CC 21: the next stroke is an upstroke");
+      midi(0x80, 57, 0); render_ms(30); midi(0x90, 57, 100); render_ms(5); for (int s = 0; s < 6; s++) if (h->s[s].note == 57) s57 = s;
+      check((h->s[s57].ev_active ? h->s[s57].ev_up : (int)*h->s[s57].z_pick_up) == 0, "... and only the next one");
+      midi(0x80, 57, 0); render_ms(30);
+      midi(0xB0, 27, 1); midi(0x90, 52, 100); render_ms(20); check(h->s[0].note == 52, "CC 27: force string 1 (low E) for the next note");
+      midi(0x80, 52, 0); render_ms(30);
+      api->set_param(inst, "legato", "0");          /* so only the CC can make it legato */
+      midi(0x90, 69, 100); render_ms(80); int sl = h->last_string; uint64_t on0 = h->s[sl].onset;
+      midi(0xB0, 28, 127); midi(0x90, 71, 100); render_ms(40);
+      check(sl >= 0 && h->s[sl].note == 71 && h->s[sl].onset == on0, "CC 28: the next note is fretted on the sounding string, not picked");
+      midi(0x80, 71, 0); midi(0x80, 69, 0); render_ms(300); api->set_param(inst, "legato", "1");
+      midi(0xB0, 31, 127); midi(0x90, 64, 100); render_ms(20); int s64 = h->last_string;
+      check(s64 >= 0 && h->s[s64].rule_dead == 1.0f, "CC 31: the next pick is a dead note");
+      midi(0x80, 64, 0); render_ms(300);
+      midi(0xB0, 24, 30); midi(0x90, 64, 100); render_ms(30); int s2 = h->last_string; render_ms(60);
+      check(*h->s[s2].z_gate == 0.0f, "CC 24: the next note is choked (60 ms) with the key held");
+      midi(0x80, 64, 0); render_ms(30);
+      midi(0xB0, 22, 64); check(val(h, "mute") == 1 && fabsf(val(h, "mute_dep") - 50.4f) < 0.5f, "CC 22: palm mute on, at half depth");
+      midi(0xB0, 22, 0); check(val(h, "mute") == 0, "CC 22 at 0: palm mute off");
+      midi(0x90, 60, 100); midi(0x90, 64, 100); render_ms(60); int last = h->last_string, other = -1;
+      for (int s = 0; s < 6; s++) if (h->s[s].note >= 0 && s != last) other = s;
+      midi(0xB0, 30, 127); render_ms(10);
+      check(*h->s[last].z_pitchwheel > 0.9f && fabsf(*h->s[other].z_pitchwheel) < 1e-6f, "CC 30 bends only the last-picked string");
+      midi(0xB0, 30, 64); }
+
     /* sleeping strings: a free string that has gone quiet is not computed */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; int asleep = 0;
       for (int s = 0; s < HATCHET_STRINGS; s++) asleep += h->s[s].asleep;

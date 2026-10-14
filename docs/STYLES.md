@@ -107,24 +107,26 @@ Grouped by Josh's genres. Each lists the idiom, then how the style shapes a pad 
 - **Natural** ✅ (today's defaults) · **Literal** (no shaping at all: exactly what arrives) ·
   **Custom** (the individual tools).
 
-## Control protocol (HATCHET listens; anything can send)
+## Control protocol ✅ (HATCHET listens; anything can send)
 
-For the companion, dAVEBOx automation and external MIDI. CC numbers TBD from the undefined range
-(20–31, 102–119) after checking what the host and dAVEBOx already use.
+For the companion, dAVEBOx automation and external MIDI, on HATCHET's channel. CCs 20–31 are
+undefined in the MIDI spec and unused by either host. "Next" controls apply to the next note or
+chord and then reset; the others are state.
 
-| Control | Kind | Meaning |
-|---|---|---|
-| Style | state | select a style |
-| Next stroke | next event | auto / down / up |
-| Palm mute depth | state | 0 open … 127 full |
-| Dead | next event / state | fret-hand mute the next pick, or while held |
-| Choke | next event | release the next note shortly after its pick |
-| Strum speed | state | |
-| Strum range | next event | all / low / high strings |
-| Force string | next event | play the next note on string 1–6 |
-| Force legato | next event | fret (hammer/slide) the next note instead of picking |
-| Vibrato | state | depth on the sounding single note |
-| Last-string bend | state | bends only the most recently picked string |
+| CC | Control | Kind | Values |
+|---|---|---|---|
+| 20 | Style | state | style index (0 Natural, 1 Literal, 2 Punk … see the Style list) |
+| 21 | Stroke | next | 0 auto · 1–63 down · 64–127 up |
+| 22 | Palm mute | state | 0 off · 1–127 on at that depth |
+| 23 | Dead notes | state | ≥ 64 on |
+| 24 | Choke | next | value × 2 ms (0 = none) |
+| 25 | Strum speed | state | 0–127 |
+| 26 | Strum range | next | 0–42 all · 43–84 low 3 · 85–127 high 4 |
+| 27 | Force string | next | 1–6 = low E … high E · 0 auto |
+| 28 | Force legato | next | ≥ 64: fret the next note on the sounding string instead of picking it |
+| 29 | Vibrato | state | 0–127 depth |
+| 30 | Last-string bend | state | 64 none · 0/127 = ± the Bend Range, on the most recently picked string only |
+| 31 | Ghost | next | ≥ 64: the next pick is a dead note |
 
 ## Takeover patterns (companion, after shaping is nailed)
 
@@ -153,5 +155,5 @@ Controls: Pattern, Intensity, Mute/Open (verse/chorus), Swing, Humanize, Fill pa
 3. Voicing engine (power chords, octaves, double-stops, partial triads, drones), then strum
    ranges and roll.
 4. The genre styles above, a family at a time, each with an audition render for Josh.
-5. Control protocol.
+5. Control protocol. ✅
 6. Companion: takeover patterns.

@@ -55,6 +55,23 @@ int main() {
     { fresh(); api->set_param(inst, "loose", "0"); render_ms(50); midi(0xE0, 0, 0x60); for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(600);
       check(diff(base, pcm) > 1e-3, "pitch bend moves the strings"); }
 
+    /* sleeping strings: a free string that has gone quiet is not computed */
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; int asleep = 0;
+      for (int s = 0; s < HATCHET_STRINGS; s++) asleep += h->s[s].asleep;
+      check(asleep == 6, "every string starts asleep");
+      midi(0x90, 52, 100); render_ms(100); check(!h->s[2].asleep && h->s[0].asleep, "picking one string wakes only that string");
+      midi(0x80, 52, 0); render_ms(1500); check(h->s[2].asleep, "a released string goes back to sleep once it is silent");
+      api->set_param(inst, "ring", "100"); midi(0x90, 52, 100); render_ms(100); midi(0x80, 52, 0); render_ms(1500);
+      check(!h->s[2].asleep, "with Ring up a released string keeps ringing, so it stays awake"); }
+    { /* asleep vs never-asleep must be the same instrument: same level within the pick-to-pick spread */
+      double lv[2];
+      for (int k = 0; k < 2; k++) { fresh(); api->set_param(inst, "loose", "0"); if (k) api->set_param(inst, "_no_sleep", "1");
+          render_ms(300); double e = 0;
+          for (int rep = 0; rep < 12; rep++) { midi(0x90, 57, 100); size_t m0 = pcm.size(); render_ms(400); e += rms(m0) * rms(m0); midi(0x80, 57, 0); render_ms(900 + rep * 7); }
+          lv[k] = 10 * log10(e / 12); }
+      printf("      (mean level sleeping %.1f dB, never sleeping %.1f dB)\n", lv[0], lv[1]);
+      check(fabs(lv[0] - lv[1]) < 1.5, "a note on a woken string is as loud as on one that never slept"); }
+
     /* state round trip */
     fresh(); api->set_param(inst, "pickup", "7"); api->set_param(inst, "tone", "33");
     char st[2048]; api->get_param(inst, "state", st, sizeof st);

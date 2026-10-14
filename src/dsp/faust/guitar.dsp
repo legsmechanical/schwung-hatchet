@@ -42,7 +42,6 @@ import("params.lib");
 looseAmt  = hslider("Loose[unit:%]", 60, 0, 100, 1) / 100;
 pickPos01 = hslider("Pick_Position[unit:%]", 40, 0, 100, 0.01) / 100;
 pickupCfg = nentry("Pickup_Config", 0, 0, 10, 1);
-takeNo    = nentry("Take", 0, 0, 3, 1);                // a second take draws different random numbers
 openKey   = nentry("String_Open", 40, 0, 127, 1);   // which string this voice IS
 
 // Pickup configurations. Positions are fractions of the OPEN string length
@@ -73,10 +72,22 @@ HAMMER_LEVEL = 0.3;
 bass(couple) = result, bridgeWave with {
     hammerTrig = (key != key') * (articulationLegato > 0.5) * (ot.input.gate > 0.5) * (1 - trigger);
     fOpen = ba.midikey2hz(openKey);
+    // ── CONTROL-RATE PITCH ─────────────────────────────────────────────────
+    // Where the note is HEADED, from sliders alone, so Faust evaluates it once
+    // per block. Every damping and filter coefficient reads this. The delay
+    // line — the pitch you hear — still follows the smoothed per-sample
+    // stringFreq below. Upstream fed the smoothed signal to everything, which
+    // put ten pow(), three exp() and three tan() in the sample loop.
+    ctlNote = ot.input.key + ot.input.pitchWheel*midiPitchWheelRange : max(minNote) : min(maxNote);
+    ctlFreq = ba.midikey2hz(ctlNote);
+    ctlNote01 = ctlNote : it.remap(minNote, maxNote, 0, 1);
+    muteRaw = button("Articulation_Mute");       // unsmoothed: bounceEfficiency is ramped below
+    ringRaw = max(ringAmount, button("Articulation_Ring"));
     wound = openKey < 53;                       // E A D wound, G B e plain
-    // Per-pluck random values, held for the life of the note. The delay by
-    // openKey keeps six strings from drawing the same numbers.
-    rnd(i) = no.noises(6, i) : de.delay(8192, int(openKey)*29 + int(takeNo)*977) : ba.sAndH(trigger) : *(looseAmt);
+    // Per-pick random values in -1..1, written by the HOST at each note-on.
+    // They were six noise generators and six 8192-sample delay lines per
+    // string, running every sample to be read once per note.
+    rnd(i) = nentry("Rnd_%i", 0, -1, 1, 0.0001) * looseAmt;
 
     /*
         Low E: 41Hz
@@ -101,12 +112,12 @@ bass(couple) = result, bridgeWave with {
     // GUITAR: losses are specified PER SECOND and converted to per-bounce, so
     // they hold across five octaves. Upstream's per-bounce constants were tuned
     // for a bass's range; up here a note bounces 16x as often and died at once.
-    dBps2eff(r) = pow(10, 0-(r/20)/(2*max(20, stringFreq)));
-    openRate = it.interpolate_linear(stringNote01, 6, 8) * ba.if(wound, 1.15, 0.9);
+    dBps2eff(r) = pow(10, 0-(r/20)/(2*ctlFreq));
+    openRate = it.interpolate_linear(ctlNote01, 6, 8) * ba.if(wound, 1.15, 0.9);
     bounceEfficiencyOpen = dBps2eff(it.interpolate_linear(sustain, 60, openRate));
-    loopScale = min(1, pow(60/max(20, stringFreq), 1.25));
+    loopScale = min(1, pow(60/ctlFreq, 1.25));
     bounceEfficiencyMuted = 0.5;
-    articulationMuteTerm = dBps2eff(articulationMute*170);
+    articulationMuteTerm = dBps2eff(muteRaw*170);
     // ── SCHWUNG PORT ADDITION (not upstream) ──────────────────────────────
     // The released string damps to bounceEfficiencyRelease instead of straight
     // to bounceEfficiencyMuted.
@@ -127,7 +138,7 @@ bass(couple) = result, bridgeWave with {
     // rung note decays exactly as a held one does.
     ringRateMuted = max(1e-6, 0 - log(bounceEfficiencyMuted));
     ringRateOpen  = max(1e-6, 0 - log(bounceEfficiencyOpen*articulationMuteTerm));
-    bounceEfficiencyRelease = exp(0 - exp(it.interpolate_linear(ringTerm, log(ringRateMuted), log(ringRateOpen))));
+    bounceEfficiencyRelease = exp(0 - exp(it.interpolate_linear(ringRaw, log(ringRateMuted), log(ringRateOpen))));
     bounceEfficiency = it.interpolate_linear(ot.input.gate : ot.smoothParamFast, bounceEfficiencyRelease,  bounceEfficiencyOpen*articulationMuteTerm) : ba.line(2/1000*ma.SR)
         : *(1 - 0.5*looseAmt*en.ar(0.0005, 0.004, trigger));
 
@@ -171,10 +182,10 @@ bass(couple) = result, bridgeWave with {
     halfPeriodS = pm.l2s(stringLength);
     openHalfS = ma.SR / (2*fOpen);
     pickFrac = it.interpolate_linear(pickPos01, 0.07, 0.30) * (1 + 0.30*rnd(0));
-    pickupS = openHalfS*pickFrac : max(1.5) : min(0.5*(halfPeriodS + sampleCorrection)) : si.smooth(ba.tau2pole(0.003));
+    pickupS = openHalfS*pickFrac : max(1.5) : min(0.5*(ma.SR/(2*ctlFreq) + sampleCorrection)) : ot.smoothing.smoothT60(0.003);   // wake-aware, like the pitch
 
 
-    pickSpeed = ot.input.velocity;
+    pickSpeed = ot.input.gain;   // the host writes velocity here at note-on; control-rate, unlike ot.input.velocity
     fingerTravel01 = pickSpeed;
     fingerTravel01Pow = 1-(1-fingerTravel01)*(1-fingerTravel01);
     //fingerTravel01 = pow(pickSpeed, 0.75);
@@ -199,13 +210,13 @@ bass(couple) = result, bridgeWave with {
 
 
     clickVolume = pow(pickSpeed, 1.5);
-    strikeHardnessAdjusted = it.interpolate_linear(articulationStyleAmount, strikeHardness, articulationStyleHardness) * clickVolume;
+    strikeHardnessAdjusted = strikeHardness * clickVolume;
     transientEnv = ot.ar(0.2/1000, it.interpolate_linear(strikeHardnessAdjusted, 2, 8)/1000*pickClickDecay, trigger) * strikeHardnessAdjusted * ba.db2linear(4*rnd(2));
     transientEnergy = ot.noise * transientEnv : transientFilter : *(pickSign);
 
     bounce(efficiency, signal) = result with {
         // TODO: Nonlinear efficiency?
-        k = 0.3 * looseAmt * (82/max(20, stringFreq));
+        k = 0.3 * looseAmt * (82/ctlFreq);
         xc = signal : max(-1) : min(1);
         result = (xc - k*xc*xc*xc) * efficiency;
     };
@@ -249,7 +260,7 @@ bass(couple) = result, bridgeWave with {
         finalExcite = appliedThump+appliedClick+hammerPulse;
         extraThump = it.interpolate_linear(articulationMute, mixThump, 1.5) * fingerTravel01Pow;
         // a pickup cannot be past the fretting finger: cap the tap at the middle of the sounding length
-        tap(pos, gain) = _ <: (_, de.fdelay(512, min(pos*ma.SR/fOpen, 0.5*ma.SR/stringFreq))) : - : *(gain);
+        tap(pos, gain) = _ <: (_, de.fdelay(512, min(pos*ma.SR/fOpen, 0.5*ma.SR/ctlFreq))) : - : *(gain);
         pickups = _ <: tap(tapPos1, tapGain1), tap(tapPos2, tapGain2), tap(tapPos3, tapGain3), tap(tapPos4, tapGain4) :> _;
         result_output = (result_left + appliedThump*extraThump*(1-articulationLegato)*0.5) : pickups;
     };

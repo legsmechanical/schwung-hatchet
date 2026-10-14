@@ -11,7 +11,9 @@ int main(int argc, char **argv) {
     int strings_ringing = argc > 1 ? atoi(argv[1]) : 6;
     plugin_api_v2_t *api = move_plugin_init_v2(NULL);
     void *inst = api->create_instance(NULL, NULL);
-    api->set_param(inst, "ring", "100");
+    /* Ring up lets the free strings answer the played ones, which keeps them awake. */
+    const char *ring = argc > 2 ? argv[2] : "0";
+    api->set_param(inst, "ring", ring);
     const int E[6] = {40, 47, 52, 56, 59, 64};
     int16_t buf[256];
     std::vector<double> t;
@@ -21,7 +23,7 @@ int main(int argc, char **argv) {
     }
     std::sort(t.begin(), t.end());
     double sum = 0; for (double v : t) sum += v;
-    printf("%d strings picked, %zu blocks: median %.0f us  mean %.0f  p99 %.0f  max %.0f  (budget ~2400 us/block)\n",
-           strings_ringing, t.size(), t[t.size() / 2], sum / t.size(), t[t.size() * 99 / 100], t.back());
+    printf("%d strings held, Ring %s, %zu blocks: median %.0f us  mean %.0f  p99 %.0f  max %.0f  (budget ~2400 us/block)\n",
+           strings_ringing, ring, t.size(), t[t.size() / 2], sum / t.size(), t[t.size() * 99 / 100], t.back());
     return 0;
 }

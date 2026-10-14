@@ -94,6 +94,17 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
  * clock runs only while nothing is held). */
 #define HATCHET_ALTPICK_RESET_MS 1000
 
+/* Per-pick random values the string model reads (pick position, strength,
+ * click level, click brightness, pitch, pick width). */
+#define HATCHET_RND 6
+
+/* A free string whose output has stayed under this for this many blocks is
+ * not computed at all. -100 dBFS, a quarter of a second: far below anything
+ * audible through an amp, and long enough that a release tail is over. */
+#define HATCHET_SLEEP_LEVEL  1.0e-5f
+#define HATCHET_SLEEP_BLOCKS 86
+#define HATCHET_WARMUP_BLOCKS 64      /* ~190 ms of silence per string at create */
+
 /* ======================================================================== *
  *  Parameters
  * ======================================================================== */
@@ -154,11 +165,14 @@ typedef struct {
     DSP_Guitar  dsp;
     ZoneMap     zones;
     FAUSTFLOAT *zone[HATCHET_PARAM_COUNT];
-    FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_trigger, *z_pick_up, *z_pitchwheel;
+    FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_trigger, *z_pick_up, *z_pitchwheel, *z_wake;
     int         note;        /* MIDI note sounding on this string, or -1 when free */
     uint32_t    age;         /* note-on counter value when it was last picked      */
     int         sustained;   /* key is up, the pedal is holding it                 */
     float       pending;     /* velocity waiting for a forced trigger edge, or -1  */
+    FAUSTFLOAT *z_rnd[HATCHET_RND];
+    int         asleep;      /* not being computed: free, and nothing left ringing */
+    int         quiet;       /* consecutive blocks below the sleep threshold       */
     float       prev[MOVE_FRAMES_PER_BLOCK];   /* last block, for the coupling     */
 } hatchet_string_t;
 
@@ -170,8 +184,17 @@ typedef struct {
     int      next_up;                     /* 1 if the NEXT stroke is an upstroke */
     int      idle_frames;
     int      octave_transpose;
+    uint32_t rng;                         /* xorshift state for the per-pick values */
+    int      no_sleep;                    /* test hook: compute every string always */
     char     module_dir[512];
 } hatchet_t;
+
+static float rnd_bipolar(hatchet_t *a) {
+    uint32_t x = a->rng;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    a->rng = x;
+    return (float)(x >> 8) / 8388608.0f - 1.0f;      /* -1..1 */
+}
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -244,6 +267,10 @@ static void note_on(hatchet_t *a, int note, float velocity) {
      * the zone dropped to 0 for one frame before the new velocity goes in.
      * render_block does that: it costs a sample of delay on the pick, not a
      * sample of audio. */
+    for (int i = 0; i < HATCHET_RND; i++)
+        if (st->z_rnd[i]) *st->z_rnd[i] = (FAUSTFLOAT)rnd_bipolar(a);
+    st->asleep = 0;
+    st->quiet = 0;
     if (st->z_trigger) *st->z_trigger = 0.0f;
     st->pending = velocity;
     if (st->z_gate) *st->z_gate = 1.0f;
@@ -354,6 +381,8 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
     a->next_up = 0;
     a->idle_frames = 0;
     a->octave_transpose = 0;
+    a->rng = 0x9E3779B9u;
+    a->no_sleep = 0;
     a->module_dir[0] = '\0';
     if (module_dir) strncpy(a->module_dir, module_dir, sizeof(a->module_dir) - 1);
 
@@ -371,10 +400,17 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
         st->z_trigger    = st->zones.find("Trigger");
         st->z_pick_up    = st->zones.find("Pick_Up");
         st->z_pitchwheel = st->zones.find("PitchWheel");
+        st->z_wake       = st->zones.find("WakeUp");
         st->note = -1;
         st->age = 0;
         st->sustained = 0;
         st->pending = -1.0f;
+        st->asleep = 1;                  /* nothing has been played on it yet */
+        st->quiet = 0;
+        for (int i = 0; i < HATCHET_RND; i++) {
+            char label[16]; snprintf(label, sizeof(label), "Rnd_%d", i);
+            st->z_rnd[i] = st->zones.find(label);
+        }
         memset(st->prev, 0, sizeof(st->prev));
 
         /* Fixed for the life of the string. WakeUp stays pinned on: the host
@@ -388,6 +424,19 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
 
     for (int i = 0; i < HATCHET_PARAM_COUNT; i++) set_value(a, i, PARAMS[i].def);
     if (json_defaults) restore_state(a, json_defaults);
+
+    /* Run every string for a moment before it is ever heard. A string starts
+     * asleep, and its smoothers and envelope followers start at zero rather
+     * than settled: the first note on a never-run string came out up to 9 dB
+     * louder than the same note on one that had been running. */
+    {
+        float zero[MOVE_FRAMES_PER_BLOCK] = {0}, o1[MOVE_FRAMES_PER_BLOCK], o2[MOVE_FRAMES_PER_BLOCK];
+        for (int s = 0; s < HATCHET_STRINGS; s++)
+            for (int b = 0; b < HATCHET_WARMUP_BLOCKS; b++) {
+                FAUSTFLOAT *in[1] = {zero}, *out[2] = {o1, o2};
+                a->s[s].dsp.compute(MOVE_FRAMES_PER_BLOCK, in, out);
+            }
+    }
     return a;
 }
 
@@ -444,6 +493,7 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
     if (strcmp(key, "all_notes_off") == 0) { all_notes_off(a); return; }
     if (strcmp(key, "octave_transpose") == 0) { a->octave_transpose = atoi(val); return; }
     if (strcmp(key, "state") == 0) { restore_state(a, val); return; }
+    if (strcmp(key, "_no_sleep") == 0) { a->no_sleep = atoi(val); return; }   /* tests only */
 
     const param_def_t *p = find_param(key);
     if (!p) return;
@@ -516,9 +566,14 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
 
     const float couple = HATCHET_COUPLE * a->value[param_index("loose")] / 100.0f;
     const float gain = powf(10.0f, a->value[param_index("gain")] / 20.0f) * HATCHET_OUT_TRIM;
+    /* With Ring at 0 a free string is damped hard and cannot answer the other
+     * strings, so it may sleep whatever they are doing. With Ring up it can
+     * ring in sympathy, and only sleeps once they have gone quiet too. */
+    const int ring_up = a->value[param_index("ring")] > 0.0f;
 
     float mix[MOVE_FRAMES_PER_BLOCK], tmp[MOVE_FRAMES_PER_BLOCK], junk[MOVE_FRAMES_PER_BLOCK];
     float cin[MOVE_FRAMES_PER_BLOCK], prevsum[MOVE_FRAMES_PER_BLOCK];
+    memset(junk, 0, sizeof(junk));
     int done = 0;
     while (done < frames) {
         int n = frames - done;
@@ -532,7 +587,35 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
         for (int s = 0; s < HATCHET_STRINGS; s++) {
             hatchet_string_t *st = &a->s[s];
             /* every OTHER string's last block, fed in at this one's pick point */
-            for (int i = 0; i < n; i++) cin[i] = couple * (prevsum[i] - st->prev[i]);
+            float drive = 0.0f;
+            for (int i = 0; i < n; i++) {
+                cin[i] = couple * (prevsum[i] - st->prev[i]);
+                float d = fabsf(cin[i]); if (d > drive) drive = d;
+            }
+            if (st->asleep && !a->no_sleep) {
+                if (st->note < 0 && !(ring_up && drive > HATCHET_SLEEP_LEVEL)) {
+                    memset(st->prev, 0, sizeof(st->prev));
+                    continue;
+                }
+                st->asleep = 0; st->quiet = 0;
+                /* Its smoothed parameters stopped where they were when it went
+                 * to sleep. A rising edge on WakeUp snaps them to their
+                 * targets — upstream's own mechanism for exactly this — so the
+                 * note does not start by gliding in from a stale pitch.
+                 *
+                 * A few frames are burned to make the edge, silent by
+                 * definition — and a RANDOM few, because the pick's click is a
+                 * free-running noise source that stopped with the string. Woken
+                 * at the same point every time, every first pick on a rested
+                 * string would be the identical click. */
+                if (st->z_wake) {
+                    int burn = 1 + (int)((rnd_bipolar(a) + 1.0f) * 31.0f);      /* 1..63 */
+                    FAUSTFLOAT *in[1] = {junk}, *out[2] = {tmp, junk};
+                    *st->z_wake = 0.0f;
+                    st->dsp.compute(burn < n ? burn : n, in, out);
+                    *st->z_wake = 1.0f;
+                }
+            }
 
             int head = 0;
             if (st->pending >= 0.0f) {       /* one frame with Trigger at 0 forces the edge */
@@ -546,8 +629,17 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
                 FAUSTFLOAT *in[1] = {cin + head}, *out[2] = {tmp + head, junk};
                 st->dsp.compute(n - head, in, out);
             }
-            for (int i = 0; i < n; i++) { mix[i] += tmp[i]; st->prev[i] = tmp[i]; }
+            float peak = 0.0f;
+            for (int i = 0; i < n; i++) {
+                mix[i] += tmp[i]; st->prev[i] = tmp[i];
+                float v = fabsf(tmp[i]); if (v > peak) peak = v;
+            }
             for (int i = n; i < MOVE_FRAMES_PER_BLOCK; i++) st->prev[i] = 0.0f;
+            if (st->note < 0 && peak < HATCHET_SLEEP_LEVEL && !(ring_up && drive > HATCHET_SLEEP_LEVEL)) {
+                if (++st->quiet >= HATCHET_SLEEP_BLOCKS) st->asleep = 1;
+            } else {
+                st->quiet = 0;
+            }
         }
 
         for (int i = 0; i < n; i++) {

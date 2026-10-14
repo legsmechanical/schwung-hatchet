@@ -31,6 +31,7 @@
 #include "generated/dsp_amp_crunch.hpp"
 #include "generated/dsp_amp_lead.hpp"
 #include "generated/dsp_amp_metal.hpp"
+#include "generated/dsp_amp_heavy.hpp"
 #include "gx/cab_irs.h"
 /* The host headers are C11; its layout checks are static_assert in C++. */
 #define _Static_assert static_assert
@@ -49,20 +50,21 @@
  *   Chime   an AC30 top boost  jangle, post-punk, new wave
  *   Crunch  a JCM800           punk, hard rock, classic metal rhythm
  *   Lead    a Soldano SLO      hard rock and metal leads
- *   Metal   a boosted modern high-gain amp   NWOBHM chugs to speed metal */
-static const char *kVoiceOpts[] = {"Clean", "Chime", "Crunch", "Lead", "Metal"};
-#define N_VOICES 5
-/* Cab "Matched" is the voice's own: Twin, AC30, 4x12, Mesa, High Gain. */
+ *   Metal   a boosted modern high-gain amp   NWOBHM chugs to speed metal
+ *   Heavy   a chug machine: tight boost, more gain, scooped, a big low thump */
+static const char *kVoiceOpts[] = {"Clean", "Chime", "Crunch", "Lead", "Metal", "Heavy"};
+#define N_VOICES 6
+/* Cab "Matched" is the voice's own: Twin, AC30, 4x12, Mesa, High Gain, Mesa. */
 static const char *kCabOpts[] = {"Matched", "Twin 2x12", "AC30 2x12", "4x12", "Mesa 4x12", "High Gain 4x12", "1x12", "None"};
 #define N_CABS 8
 #define CAB_NONE 7
-static const int kMatchedCab[N_VOICES] = {0, 1, 2, 3, 4};      /* index into kCabIRs */
+static const int kMatchedCab[N_VOICES] = {0, 1, 2, 3, 4, 3};      /* index into kCabIRs */
 
 /* Each voice's output trim, so that switching voice at the same Gain is a
  * change of character, not of loudness: measured with tests/amp_test's
  * plucked chord at Gain 50, its matched cabinet, flat EQ, to about -18 dBFS
  * RMS (scripts/test.sh calibrate). */
-static const float kVoiceTrimDb[N_VOICES] = {20.1f, -5.7f, -14.0f, -6.1f, 0.2f};
+static const float kVoiceTrimDb[N_VOICES] = {20.1f, -5.7f, -14.0f, -6.1f, 0.2f, -5.3f};
 
 enum Kind { K_ENUM, K_NUM };
 typedef struct {
@@ -71,7 +73,7 @@ typedef struct {
 } param_def_t;
 
 static const param_def_t PARAMS[] = {
-    {"voice",    "Voice",    NULL,                    K_ENUM,   0,   4,   2, NULL},
+    {"voice",    "Voice",    NULL,                    K_ENUM,   0,   5,   2, NULL},
     {"gain",     "Gain",     "Gain",                  K_NUM,    0, 100,  50, "%"},
     {"bass",     "Bass",     ".amp.tonestack.Bass",   K_NUM,    0, 100,  50, "%"},
     {"mid",      "Mid",      ".amp.tonestack.Middle", K_NUM,    0, 100,  50, "%"},
@@ -130,7 +132,8 @@ static dsp *new_voice(int v) {
         case 1: return new (std::nothrow) DSP_Amp_chime();
         case 2: return new (std::nothrow) DSP_Amp_crunch();
         case 3: return new (std::nothrow) DSP_Amp_lead();
-        default: return new (std::nothrow) DSP_Amp_metal();
+        case 4: return new (std::nothrow) DSP_Amp_metal();
+        default: return new (std::nothrow) DSP_Amp_heavy();
     }
 }
 

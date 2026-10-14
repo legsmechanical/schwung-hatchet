@@ -67,23 +67,23 @@ static std::vector<int16_t> take(const char *k1, const char *v1, const char *k2 
 
 int main(int argc, char **argv) {
     api = move_audio_fx_init_v2(NULL);
-    const char *voices[5] = {"Clean", "Chime", "Crunch", "Lead", "Metal"};
+    const char *voices[6] = {"Clean", "Chime", "Crunch", "Lead", "Metal", "Heavy"};
 
     if (argc > 1 && !strcmp(argv[1], "calibrate")) {
-        for (int v = 0; v < 5; v++) { auto y = take("voice", voices[v]); printf("%-13s first 0.5 s %6.1f dBFS RMS  peak %6.1f dBFS\n", voices[v], body_db(y), peak_db(y)); }
+        for (int v = 0; v < 6; v++) { auto y = take("voice", voices[v]); printf("%-13s first 0.5 s %6.1f dBFS RMS  peak %6.1f dBFS\n", voices[v], body_db(y), peak_db(y)); }
         return 0;
     }
 
     fresh(); { std::vector<int16_t> z(2 * 44100, 0); auto y = run(z); bool zero = true; for (int16_t v : y) if (v) zero = false;
       check(zero, "silence in, silence out (exactly)"); }
 
-    double lv[5], pk[5];
-    for (int v = 0; v < 5; v++) { auto y = take("voice", voices[v]); lv[v] = body_db(y); pk[v] = peak_db(y); }
-    double lo = 1e9, hi = -1e9; for (int v = 0; v < 5; v++) { lo = fmin(lo, lv[v]); hi = fmax(hi, lv[v]); }
-    printf("      (voices at Gain 50, first 0.5 s: %.1f %.1f %.1f %.1f %.1f dBFS RMS)\n", lv[0], lv[1], lv[2], lv[3], lv[4]);
+    double lv[6], pk[6];
+    for (int v = 0; v < 6; v++) { auto y = take("voice", voices[v]); lv[v] = body_db(y); pk[v] = peak_db(y); }
+    double lo = 1e9, hi = -1e9; for (int v = 0; v < 6; v++) { lo = fmin(lo, lv[v]); hi = fmax(hi, lv[v]); }
+    printf("      (voices at Gain 50, first 0.5 s: %.1f %.1f %.1f %.1f %.1f %.1f dBFS RMS)\n", lv[0], lv[1], lv[2], lv[3], lv[4], lv[5]);
     check(hi - lo < 3.0, "switching voice at the same Gain keeps the loudness within 3 dB");
     check(fabs(lv[2] + 16.0) < 3.0, "a strummed chord at HATCHET's level comes out around -16 dBFS RMS");
-    bool headroom = true; for (int v = 0; v < 5; v++) if (pk[v] > -0.5) headroom = false;
+    bool headroom = true; for (int v = 0; v < 6; v++) if (pk[v] > -0.5) headroom = false;
     check(headroom, "no voice reaches full scale at the defaults");
 
     /* distortion, on a sine: what is not the fundamental, against it */
@@ -91,14 +91,14 @@ int main(int argc, char **argv) {
         fresh(); api->set_param(inst, "voice", voice); api->set_param(inst, "gain", gain); api->set_param(inst, "cab", "None");
         std::vector<int16_t> x(2 * 88200); for (size_t i = 0; i < x.size() / 2; i++) x[2 * i] = x[2 * i + 1] = (int16_t)(0.06 * 32767 * sin(2 * M_PI * 220.0 * i / 44100));
         auto y = run(x); return band_db(y, 300, 8000) - band_db(y, 200, 240); };
-    for (int v = 0; v < 5; v++) {
+    for (int v = 0; v < 6; v++) {
         double lo10 = thd(voices[v], "10"), hi90 = thd(voices[v], "90");
         char what[96]; snprintf(what, sizeof what, "%s: more Gain, more distortion (harmonics %.0f -> %.0f dB)", voices[v], lo10, hi90);
         check(hi90 > lo10 + 3, what);
     }
     { auto a = take("bass", "0"), b = take("bass", "100");
       check(band_db(b, 60, 200) - band_db(a, 60, 200) > 3, "Bass turns up the low end (default voice)"); }
-    for (int v = 0; v < 5; v++) { fresh(); api->set_param(inst, "voice", voices[v]); api->set_param(inst, "bass", "0"); auto a = run(chord(2.0));
+    for (int v = 0; v < 6; v++) { fresh(); api->set_param(inst, "voice", voices[v]); api->set_param(inst, "bass", "0"); auto a = run(chord(2.0));
         fresh(); api->set_param(inst, "voice", voices[v]); api->set_param(inst, "bass", "100"); auto b = run(chord(2.0));
         char w[80]; snprintf(w, sizeof w, "%s: Bass moves the lows at least 5 dB", voices[v]); check(band_db(b, 60, 200) - band_db(a, 60, 200) > 5, w); }
     { auto a = take("treble", "0"), b = take("treble", "100");

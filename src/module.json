@@ -22,7 +22,8 @@
           "Chime",
           "Crunch",
           "Lead",
-          "Metal"
+          "Metal",
+          "Heavy"
         ],
         "default": "Crunch"
       },
@@ -128,7 +129,8 @@
                 "Chime",
                 "Crunch",
                 "Lead",
-                "Metal"
+                "Metal",
+                "Heavy"
               ],
               "default": "Crunch"
             },

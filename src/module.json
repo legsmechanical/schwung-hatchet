@@ -1,0 +1,174 @@
+{
+  "id": "hatchet-player",
+  "name": "HATCHET PLAYER",
+  "abbrev": "HPLR",
+  "version": "0.0.1",
+  "description": "A guitarist for HATCHET: hold a chord and it plays a genre pattern in time — punk, post-punk, new wave, goth, indie, classic metal, soul, hard rock — driving HATCHET's strokes, muting, choke and style through its control protocol.",
+  "author": "legsmechanical",
+  "license": "GPL-3.0-or-later",
+  "dsp": "dsp.so",
+  "api_version": 1,
+  "capabilities": {
+    "chainable": true,
+    "component_type": "midi_fx",
+    "ui_hierarchy": {
+      "levels": {
+        "root": {
+          "name": "HATCHET PLAYER",
+          "params": [
+            {
+              "key": "mode",
+              "name": "Mode",
+              "type": "enum",
+              "options": [
+                "Off",
+                "Play"
+              ],
+              "default": 1
+            },
+            {
+              "key": "pattern",
+              "name": "Pattern",
+              "type": "enum",
+              "options": [
+                "Punk 8ths",
+                "Hardcore",
+                "Clash Stabs",
+                "Buzzcocks 16ths",
+                "Gang of Four",
+                "Joy Div Ostinato",
+                "Wire Choke",
+                "Cars Chug",
+                "Police Skank",
+                "Heads Scratch",
+                "Sisters Drive",
+                "Cure Arpeggio",
+                "Bauhaus Stabs",
+                "Marr Jangle",
+                "Strokes 8ths",
+                "REM Arpeggio",
+                "Pixies Verse",
+                "Pixies Chorus",
+                "Maiden Gallop",
+                "Priest Chug",
+                "Sabbath Riff",
+                "Motorhead 8ths",
+                "Dio Ring",
+                "Stax 2 and 4",
+                "Mayfield Figure",
+                "Motown 16ths",
+                "Chicken Scratch",
+                "ACDC Riff",
+                "Zeppelin Ring",
+                "Lizzy Shuffle",
+                "Downstrums",
+                "Down-Up 8ths",
+                "Folk Bass-Strum"
+              ],
+              "default": 0
+            },
+            {
+              "key": "section",
+              "name": "Section",
+              "type": "enum",
+              "options": [
+                "Verse",
+                "Chorus"
+              ],
+              "default": 1
+            },
+            {
+              "key": "intensity",
+              "name": "Intensity",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "swing",
+              "name": "Swing",
+              "type": "int",
+              "min": 0,
+              "max": 75,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "swing_on",
+              "name": "Swing On",
+              "type": "enum",
+              "options": [
+                "16ths",
+                "8ths"
+              ],
+              "default": 0
+            },
+            {
+              "key": "humanize",
+              "name": "Humanize",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 30,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "link",
+              "name": "Set Style",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 1
+            },
+            {
+              "key": "latch",
+              "name": "Latch",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 0
+            },
+            {
+              "key": "mute_dep",
+              "name": "Mute Depth",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 80,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "bpm",
+              "name": "Tempo",
+              "type": "int",
+              "min": 40,
+              "max": 240,
+              "default": 120,
+              "step": 1,
+              "unit": "bpm"
+            }
+          ],
+          "knobs": [
+            "pattern",
+            "section",
+            "intensity",
+            "swing",
+            "swing_on",
+            "humanize",
+            "latch"
+          ]
+        }
+      }
+    }
+  }
+}

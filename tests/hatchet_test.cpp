@@ -72,6 +72,26 @@ int main() {
       printf("      (mean level sleeping %.1f dB, never sleeping %.1f dB)\n", lv[0], lv[1]);
       check(fabs(lv[0] - lv[1]) < 1.5, "a note on a woken string is as loud as on one that never slept"); }
 
+    /* With Loose at 0 a pick is REPEATABLE: the same note at the same velocity is the same level
+     * whenever it is picked. It used to vary by up to 17 dB with the instant of the pick. And the
+     * neck is roughly even: the top frets were 20 dB down while the string was being picked damped. */
+    { double lo_all = 1e9, hi_all = -1e9; bool repeatable = true;
+      for (int note : {40, 52, 64, 74, 81, 88}) {
+          fresh(); api->set_param(inst, "loose", "0"); api->set_param(inst, "altpick", "0");   /* up- and downstrokes differ on purpose */
+          double lo = 1e9, hi = -1e9;
+          for (int rep = 0; rep < 10; rep++) { midi(0x90, note, 110); render_ms(100); size_t m0 = pcm.size(); render_ms(400);
+              double db = 20 * log10(rms(m0) + 1e-9); lo = fmin(lo, db); hi = fmax(hi, db); midi(0x80, note, 0); render_ms(700 + rep * 13); }
+          if (hi - lo > 0.5) repeatable = false;
+          lo_all = fmin(lo_all, hi); hi_all = fmax(hi_all, hi); }
+      check(repeatable, "Loose 0: ten picks of one note are within 0.5 dB of each other, at six places on the neck");
+      printf("      (loudest and quietest of those six notes are %.1f dB apart)\n", hi_all - lo_all);
+      check(hi_all - lo_all < 8.0, "the neck is even: low E to the 24th fret within 8 dB"); }
+    { fresh(); api->set_param(inst, "ring", "100"); int clipped = 0; const int E6[6] = {40, 47, 52, 56, 59, 64};
+      for (int rep = 0; rep < 10; rep++) { for (int i = 0; i < 6; i++) midi(0x90, E6[i], 127); size_t m0 = pcm.size(); render_ms(300);
+          for (size_t i = m0; i < pcm.size(); i += 2) if (pcm[i] > 32700 || pcm[i] < -32700) clipped++;
+          for (int i = 0; i < 6; i++) midi(0x80, E6[i], 0); }
+      check(clipped == 0, "six strings picked at once at velocity 127 do not clip"); }
+
     /* state round trip */
     fresh(); api->set_param(inst, "pickup", "7"); api->set_param(inst, "tone", "33");
     char st[2048]; api->get_param(inst, "state", st, sizeof st);

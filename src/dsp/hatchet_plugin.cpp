@@ -87,8 +87,9 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
  * raise by feel. */
 #define HATCHET_COUPLE 0.0006f
 
-/* Six strings summed reach about 1.3 on a hard strummed chord. */
-#define HATCHET_OUT_TRIM 0.6f
+/* Six strings picked on the same sample at velocity 127 peak just under full
+ * scale with this (measured: 1.00 and clipping at 0.6). */
+#define HATCHET_OUT_TRIM 0.42f
 
 /* A rest this long puts the pick back on a downstroke (CHONK's rule: the
  * clock runs only while nothing is held). */
@@ -269,7 +270,10 @@ static void note_on(hatchet_t *a, int note, float velocity) {
      * sample of audio. */
     for (int i = 0; i < HATCHET_RND; i++)
         if (st->z_rnd[i]) *st->z_rnd[i] = (FAUSTFLOAT)rnd_bipolar(a);
-    st->asleep = 0;
+    /* `asleep` is left for render_block to clear: waking is where the
+     * smoothers are snapped, and clearing it here skipped that for exactly the
+     * case it exists for — the first pick came out up to 7 dB low while the
+     * pitch glided in from wherever the string had last been. */
     st->quiet = 0;
     if (st->z_trigger) *st->z_trigger = 0.0f;
     st->pending = velocity;

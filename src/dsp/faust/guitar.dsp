@@ -139,8 +139,21 @@ bass(couple) = result, bridgeWave with {
     ringRateMuted = max(1e-6, 0 - log(bounceEfficiencyMuted));
     ringRateOpen  = max(1e-6, 0 - log(bounceEfficiencyOpen*articulationMuteTerm));
     bounceEfficiencyRelease = exp(0 - exp(it.interpolate_linear(ringRaw, log(ringRateMuted), log(ringRateOpen))));
-    bounceEfficiency = it.interpolate_linear(ot.input.gate : ot.smoothParamFast, bounceEfficiencyRelease,  bounceEfficiencyOpen*articulationMuteTerm) : ba.line(2/1000*ma.SR)
-        : *(1 - 0.5*looseAmt*en.ar(0.0005, 0.004, trigger));
+    // ── The damping lifts INSTANTLY at a pick, and falls smoothly ────────────
+    // Upstream smooths the gate and then ramps the result over 2 ms, in both
+    // directions. Coming up, that leaves the string still damped from its
+    // release while the pluck goes in — and the pluck lasts two PERIODS, which
+    // is 24 ms on a bass E and 1.5 ms at the top of a guitar. The high frets
+    // were being picked on a damped string: that was the weak top of the neck.
+    // Rising is not a discontinuity in the signal (it is a gain inside the
+    // loop), so it needs no ramp; falling keeps upstream's.
+    effTarget(g) = it.interpolate_linear(g, bounceEfficiencyRelease, bounceEfficiencyOpen*articulationMuteTerm);
+    effSmooth = effTarget(ot.input.gate : ot.smoothParamFast) : ba.line(2/1000*ma.SR);
+    effHeld = effTarget(1) * (ot.input.gate > 0.5);
+    // The pick touching a ringing string damps it briefly — for half a period
+    // at most, so it never outlasts the pluck that follows.
+    pickContact = 1 - 0.5*looseAmt*en.ar(0.0003, min(0.004, 0.5/ctlFreq), trigger);
+    bounceEfficiency = max(effSmooth, effHeld) * pickContact;
 
     stringThicknessDamping = stringNote : it.remap(minNote+6, maxNote-6, 0, 1) : max(0) : min(1) : it.interpolate_linear(_, 0.75, 1);
     stringCutoff = ot.interpolate_freq(stringBrightness, 8000, 12000) * stringThicknessDamping * (1-articulationMute*0.70);
@@ -212,7 +225,20 @@ bass(couple) = result, bridgeWave with {
     clickVolume = pow(pickSpeed, 1.5);
     strikeHardnessAdjusted = strikeHardness * clickVolume;
     transientEnv = ot.ar(0.2/1000, it.interpolate_linear(strikeHardnessAdjusted, 2, 8)/1000*pickClickDecay, trigger) * strikeHardnessAdjusted * ba.db2linear(4*rnd(2));
-    transientEnergy = ot.noise * transientEnv : transientFilter : *(pickSign);
+    // ── The click is REPEATABLE, and Loose decides how much of it is not ─────
+    // Upstream's click is a free-running noise source. Injected into the
+    // string it adds to the pluck or cancels it at random, so the same note at
+    // the same velocity varied with the instant it was picked: 2 dB on the low
+    // E, 5-8 dB mid-neck, 16 dB at the top fret — with Loose at 0.
+    // The burst is now read from a table restarted at every pick (offset per
+    // string, so a strummed chord is not six copies of one click), and Loose
+    // blends the free-running source back in.
+    clickIdx = (+(1) : min(4095)) ~ *(1 - trigger);
+    clickFixed = rdtable(8192, ot.noise, (clickIdx + int(openKey)*61) & 8191);
+    // ... less of it up the neck, where the click is most of what excites the string
+    clickWild = looseAmt*looseAmt*0.5 * min(1, 330/ctlFreq);
+    clickNoise = clickFixed*sqrt(1 - clickWild) + ot.noise*sqrt(clickWild);
+    transientEnergy = clickNoise * transientEnv : transientFilter : *(pickSign);
 
     bounce(efficiency, signal) = result with {
         // TODO: Nonlinear efficiency?
@@ -246,7 +272,12 @@ bass(couple) = result, bridgeWave with {
         result_left = left + finalExcite + couple;
         result_right = right + finalExcite + couple;
         currentEnergy = (left+right):an.amp_follower(10/1000) :*(3);
-        energyRequired01 = fingerTravel-currentEnergy : it.remap(-0.1, 0.1, 0, 1) : max(0) : min(1);
+        // Decided AT the pick and held for the note. Upstream reads it live,
+        // so the pick's own click and the first reflections of its own pluck
+        // count as "energy already in the string" and throttle the rest of the
+        // excitation — badly on a short string, where they return within the
+        // follower's window. That, not the string, was the weak top frets.
+        energyRequired01 = fingerTravel-currentEnergy : it.remap(-0.1, 0.1, 0, 1) : max(0) : min(1) : ba.sAndH(trigger);
         appliedThump = thump * energyRequired01;
         appliedClick = click * energyRequired01*(1-articulationLegato);
         // A hammer-on or pull-off knocks the string: a re-fret under Legato with
@@ -257,7 +288,11 @@ bass(couple) = result, bridgeWave with {
         hammerPulse = en.ar(0.0003, 0.0015, hammerTrig) * HAMMER * it.interpolate_linear(pickSpeed, 0.5, 1) * hammerSign * hammerNeed;
         // self-limiting, like the pluck: it tops the string up toward a level, never past it
         hammerNeed = HAMMER_LEVEL*fingerTravel - currentEnergy : it.remap(-0.1, 0.1, 0, 1) : max(0) : min(1);
-        finalExcite = appliedThump+appliedClick+hammerPulse;
+        // With the damping fixed, the same pick now puts MORE into a short string
+        // than a long one (measured: +7 dB around the 12th-17th fret of the high
+        // E against the low E). A real neck is close to even; this trims it.
+        neckTrim = ba.db2linear(0.75*max(0, ctlNote - 82) - 0.3*min(20, max(0, ctlNote - 60)));
+        finalExcite = (appliedThump+appliedClick)*neckTrim+hammerPulse;
         extraThump = it.interpolate_linear(articulationMute, mixThump, 1.5) * fingerTravel01Pow;
         // a pickup cannot be past the fretting finger: cap the tap at the middle of the sounding length
         tap(pos, gain) = _ <: (_, de.fdelay(512, min(pos*ma.SR/fOpen, 0.5*ma.SR/ctlFreq))) : - : *(gain);

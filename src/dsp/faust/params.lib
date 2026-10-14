@@ -86,7 +86,9 @@ glideTerm = max(articulationLegato, articulationGlide);
 // default here, so an untouched patch glides exactly as it always did. The
 // time is multiplied by glideTerm in bass.dsp, so with neither Glide nor
 // Legato engaged the time is 0 and the pitch jumps, whatever this says.
-glideTime = hslider("[280]Glide_Time[group:Bass][export:Glide Time][unit:ms]", 35, 0, 500, 0.1) / 1000;
+// HATCHET: Glide_Time is the speed of a slide, in MILLISECONDS PER FRET, not a
+// time constant: a slide crosses frets at an even pace, however far it goes.
+glideTime = hslider("[280]Glide_Time[group:Bass][export:Glide Time][unit:ms]", 18, 0.2, 200, 0.1) / 1000;
 
 // Frets decides whether a glide walks up the frets or slides smoothly past
 // them. Upstream fretted whenever Legato or a slide pad was active; this

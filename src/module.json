@@ -471,6 +471,16 @@
         "max": 100,
         "default": 100,
         "unit": "%"
+      },
+      {
+        "key": "bend_to",
+        "name": "Bend",
+        "type": "enum",
+        "options": [
+          "Last String",
+          "All Strings"
+        ],
+        "default": "Last String"
       }
     ]
   },
@@ -627,11 +637,13 @@
         "name": "MIDI",
         "knobs": [
           "pw_range",
-          "sens"
+          "sens",
+          "bend_to"
         ],
         "params": [
           "pw_range",
-          "sens"
+          "sens",
+          "bend_to"
         ]
       }
     }

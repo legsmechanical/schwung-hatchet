@@ -260,6 +260,29 @@ int main() {
       check(*h->s[last].z_pitchwheel > 0.9f && fabsf(*h->s[other].z_pitchwheel) < 1e-6f, "CC 30 bends only the last-picked string");
       midi(0xB0, 30, 64); }
 
+    /* ---- bends and slides ---- */
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "ring", "100"); render_ms(20);
+      for (int n : {43, 47, 50, 55, 59, 67}) midi(0x90, n, 100); render_ms(200);
+      int last = h->last_string; midi(0xE0, 0, 0x60); render_ms(20);
+      bool only = *h->s[last].z_pitchwheel > 0.4f; for (int s = 0; s < 6; s++) if (s != last && fabsf(*h->s[s].z_pitchwheel) > 1e-6f) only = false;
+      check(only, "the pitch wheel bends the string picked last; the rest of the chord rings on at pitch");
+      api->set_param(inst, "bend_to", "All Strings"); render_ms(20);
+      bool all = true; for (int s = 0; s < 6; s++) if (*h->s[s].z_pitchwheel < 0.4f) all = false;
+      check(all, "Bend: All Strings bends every string, keyboard-style");
+      midi(0xE0, 0, 0x40); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "loose", "0"); render_ms(20);
+      midi(0x90, 69, 110); render_ms(300); size_t m0 = pcm.size(); midi(0x90, 76, 100); render_ms(200);
+      int s = -1; for (int i = 0; i < 6; i++) if (h->s[i].note == 76) s = i;
+      check(s >= 0 && *h->s[s].z_glide_ms > 10.0f, "a legato jump of seven frets is a slide, at an even pace per fret");
+      /* the pitch, by autocorrelation, at points through the slide (it starts at m0) */
+      auto pitch = [&](double t_ms) { size_t a0 = m0 + (size_t)(t_ms * 44.1) * 2; int N = 600; double best = -1e30; int bl = 0;
+          for (int lag = 44100 / 800; lag <= 44100 / 400; lag++) { double s2 = 0; for (int i = 0; i < N; i++) s2 += (double)pcm[a0 + 2 * i] * pcm[a0 + 2 * (i + lag)];
+              if (s2 > best) { best = s2; bl = lag; } }
+          return 69.0 + 12.0 * log2(44100.0 / bl / 440.0); };
+      double p20 = pitch(20), p60 = pitch(60), p100 = pitch(100), p180 = pitch(180);
+      printf("      (slide pitch at 20/60/100/180 ms: %.1f %.1f %.1f %.1f)\n", p20, p60, p100, p180);
+      check(p20 < 72 && p60 > p20 && p100 > p60 && fabs(p180 - 76) < 0.3, "... and it climbs through the frets instead of arriving at once"); }
+
     /* sleeping strings: a free string that has gone quiet is not computed */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; int asleep = 0;
       for (int s = 0; s < HATCHET_STRINGS; s++) asleep += h->s[s].asleep;
@@ -283,6 +306,7 @@ int main() {
     { double lo_all = 1e9, hi_all = -1e9; bool repeatable = true;
       for (int note : {40, 52, 64, 74, 81, 88}) {
           fresh(); api->set_param(inst, "loose", "0"); api->set_param(inst, "stroke", "Down Only");   /* up- and downstrokes differ on purpose */
+          api->set_param(inst, "pickup", "HB Bridge");   /* a NECK pickup really does fade at the top frets: it sits under the 24th */
           double lo = 1e9, hi = -1e9;
           for (int rep = 0; rep < 10; rep++) { midi(0x90, note, 110); render_ms(100); size_t m0 = pcm.size(); render_ms(400);
               double db = 20 * log10(rms(m0) + 1e-9); lo = fmin(lo, db); hi = fmax(hi, db); midi(0x80, note, 0); render_ms(700 + rep * 13); }
@@ -290,7 +314,7 @@ int main() {
           lo_all = fmin(lo_all, hi); hi_all = fmax(hi_all, hi); }
       check(repeatable, "Loose 0: ten picks of one note are within 0.5 dB of each other, at six places on the neck");
       printf("      (loudest and quietest of those six notes are %.1f dB apart)\n", hi_all - lo_all);
-      check(hi_all - lo_all < 8.0, "the neck is even: low E to the 24th fret within 8 dB"); }
+      check(hi_all - lo_all < 5.0, "the neck is even on the bridge pickup: low E to the 24th fret within 5 dB"); }
     { fresh(); api->set_param(inst, "ring", "100"); int clipped = 0; const int E6[6] = {40, 47, 52, 56, 59, 64};
       for (int rep = 0; rep < 10; rep++) { for (int i = 0; i < 6; i++) midi(0x90, E6[i], 127); size_t m0 = pcm.size(); render_ms(300);
           for (size_t i = m0; i < pcm.size(); i += 2) if (pcm[i] > 32700 || pcm[i] < -32700) clipped++;

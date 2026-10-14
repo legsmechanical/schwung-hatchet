@@ -165,6 +165,7 @@ static const int   kScaleSteps[6][7] = {
 static const char *kMuteRuleOpts[] = {"None", "Soft Muted", "Low Muted"};
 static const char *kChokeOnOpts[]  = {"All", "Chords", "Upstrokes"};
 static const char *kPositionOpts[] = {"Open", "Up Neck"};
+static const char *kBendOpts[]     = {"Last String", "All Strings"};
 
 /* ---- Styles: named settings of the hands (docs/STYLES.md) -----------------
  * A style WRITES the hand parameters, like a preset for the player rather than
@@ -226,6 +227,7 @@ static const struct { const char *key; const char *const *opts; int n; } kEnums[
     {"mute_rule", kMuteRuleOpts, 3},
     {"choke_on",  kChokeOnOpts,  3},
     {"position",  kPositionOpts, 2},
+    {"bend_to",   kBendOpts,     2},
 };
 static int enum_of(const char *key, const char *const **opts) {
     for (size_t i = 0; i < sizeof(kEnums) / sizeof(kEnums[0]); i++)
@@ -293,6 +295,7 @@ static const param_def_t PARAMS[] = {
     /* MIDI */
     {"pw_range", "Bend Range",  "Midi_PitchWheel_range", K_NUM,  0,  12,   2, "st"},
     {"sens",     "Vel Sens",    NULL,                K_HOST,     0, 100, 100, "%"},
+    {"bend_to",  "Bend",        NULL,                K_ENUM,     0,   1,   0, NULL},
 };
 #define HATCHET_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -562,11 +565,11 @@ static void fire_pick(hatchet_t *a, hatchet_string_t *st) {
 
 /* Fret a new note on a string that is already sounding, without picking it:
  * a hammer-on, pull-off or slide. The string model knocks the string on a
- * re-fret under Legato, and glides the pitch over `glide_ms`. */
+ * re-fret under Legato, and moves the pitch at `ms per fret`. */
 static void refret(hatchet_t *a, int s, int note) {
     hatchet_string_t *st = &a->s[s];
     int interval = abs(note - st->note);
-    float glide_ms = (interval <= HATCHET_HAMMER_MAX) ? 3.0f : 30.0f + 12.0f * (float)interval;
+    float glide_ms = (interval <= HATCHET_HAMMER_MAX) ? 0.6f : 18.0f;     /* ms per fret: a hammer, a slide */
     if (st->z_legato)   *st->z_legato   = 1.0f;
     if (st->z_glide_ms) *st->z_glide_ms = (FAUSTFLOAT)glide_ms;
     if (st->z_key)      *st->z_key      = (FAUSTFLOAT)note;
@@ -894,8 +897,8 @@ static const char *kUiHierarchy =
    "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"choke\",\"choke_on\"]},"
  "\"pick\":{\"name\":\"Pick\",\"knobs\":[\"strike\",\"depth\",\"ring\"],"
    "\"params\":[\"strike\",\"depth\",\"ring\"]},"
- "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\"],"
-   "\"params\":[\"pw_range\",\"sens\"]}"
+ "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\",\"bend_to\"],"
+   "\"params\":[\"pw_range\",\"sens\",\"bend_to\"]}"
 "}}";
 
 static int build_chain_params(char *buf, int len) {
@@ -1185,7 +1188,13 @@ static void apply_vibrato(hatchet_t *a, int frames) {
     if (a->vib_phase > 6.2831853f) a->vib_phase -= 6.2831853f;
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         hatchet_string_t *st = &a->s[s];
-        float w = a->bend;
+        /* The pitch wheel is a finger pushing a string. By default it bends the
+         * string picked last (and any harmony riding with it), the way a
+         * guitarist bends one note while the chord around it rings on — not
+         * every string at once like a keyboard's wheel. */
+        int bent = (int)val(a, "bend_to") == 1 || s == a->last_string
+                   || (a->last_string >= 0 && st->derived_of >= 0 && st->derived_of == a->s[a->last_string].note);
+        float w = bent ? a->bend : 0.0f;
         if (s == a->last_string) w += a->string_bend;
         int lead = n == 1 && (s == held || (st->derived_of >= 0 && st->derived_of == a->s[held].note));
         if (lead && depth > 0.0f && range > 0.0f && !st->ev_active) {

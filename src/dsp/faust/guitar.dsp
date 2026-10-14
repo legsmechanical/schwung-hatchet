@@ -64,9 +64,17 @@ tapGain3 = cfgSel((0, 0,   0, 0,   0, 0,    0.375, 0,    0,    0,     0));
 tapGain4 = tapGain3;
 // The coil's electrical resonance: single coils high and peaky, parallel
 // pairs higher still, humbuckers low and broad, P90s in between.
-pickupHz = cfgSel((4200, 4900, 4200, 4900, 4000, 2700, 3300, 2500, 3300, 3900, 3100));
-pickupQ  = cfgSel((2.4,  2.0,  2.4,  2.0,  2.4,  1.6,  1.5,  1.6,  2.0,  1.8,  2.0));
+// LOADED values — a pickup's resonance as it is heard, through its pots, a
+// cable and an amp input. Unloaded figures (5-8 kHz for a single coil) are
+// what a pickup does on a bench, and sounded brittle here. Parallel pairs sit
+// higher (half the inductance), humbuckers lowest (two coils in series).
+pickupHz = cfgSel((3300, 4500, 3300, 4500, 3200, 2300, 3000, 2200, 2700, 3400, 2600));
+pickupQ  = cfgSel((2.2,  1.6,  2.2,  1.6,  2.2,  1.5,  1.4,  1.5,  1.8,  1.6,  1.8));
 
+FRICTION = 0.5;      // dB/s of loss per semitone/s of finger movement
+FRET_TICK = 0.006;
+CLICK_GAIN = 0.4;
+PICK_GAIN = 0.9;
 HAMMER = 0.04;
 HAMMER_LEVEL = 0.3;
 bass(couple) = result, bridgeWave with {
@@ -121,7 +129,9 @@ bass(couple) = result, bridgeWave with {
     bounceEfficiencyOpen = dBps2eff(it.interpolate_linear(sustain, 60, openRate));
     loopScale = min(1, pow(60/ctlFreq, 1.25));
     bounceEfficiencyMuted = 0.5;
-    articulationMuteTerm = dBps2eff(muteRaw*170 + deadRaw*1500);
+    // Palm mute: up to 900 dB/s (a full chug is gone in ~70 ms). Square law, so
+    // the knob's middle is a half-mute that still rings (40% = 144 dB/s).
+    articulationMuteTerm = dBps2eff(muteRaw*muteRaw*900 + deadRaw*1500);
     // ── SCHWUNG PORT ADDITION (not upstream) ──────────────────────────────
     // The released string damps to bounceEfficiencyRelease instead of straight
     // to bounceEfficiencyMuted.
@@ -157,20 +167,22 @@ bass(couple) = result, bridgeWave with {
     // The pick touching a ringing string damps it briefly — for half a period
     // at most, so it never outlasts the pluck that follows.
     pickContact = 1 - 0.5*looseAmt*en.ar(0.0003, min(0.004, 0.5/ctlFreq), trigger);
-    bounceEfficiency = max(effSmooth, effHeld) * pickContact;
+    frictionLoss = 1 - min(60, fingerSpeed*FRICTION) * (0.1151/2) / ctlFreq;       // dB/s -> per bounce
+    bounceEfficiency = max(effSmooth, effHeld) * pickContact * frictionLoss;
 
     stringThicknessDamping = stringNote : it.remap(minNote+6, maxNote-6, 0, 1) : max(0) : min(1) : it.interpolate_linear(_, 0.75, 1);
     stringCutoff = ot.interpolate_freq(stringBrightness, 8000, 12000) * stringThicknessDamping * (1-articulationMute*0.70);
 
 
     // stringFilter = fi.lowpass(1, stringCutoff);
-    loopTilt = it.interpolate_linear(stringBrightness, 0.1, 0.04) * loopScale * ba.if(wound, 1.3, 0.75);
+    loopTilt = (it.interpolate_linear(stringBrightness, 0.1, 0.04) * ba.if(wound, 1.3, 0.75) + muteRaw*0.15) * loopScale;
+    // ^ a palm on the strings takes the top off first: the thud of a chug
     stringFilter = ot.filter.pinking(loopTilt);
     
     //stringFilter = seq(i, 2, pm.bridgeFilter(stringBrightness * 0.5, 0));
     //stringFilter = fi.svf.lp(stringCutoff*1.27201964951, 0.57735026919);
     // SCHWUNG PORT ADDITION: the corners move with the pick direction.
-    transientFilter = fi.highpass(1, pickClickHP) : fi.lowpass(1, pickClickLP * (1 + 0.35*rnd(3)));
+    transientFilter = fi.highpass(1, pickClickHP) : fi.lowpass(1, pickClickLP * (1 + 0.35*rnd(3)) * (1 - 0.6*muteRaw));
     bridgeFilter = stringFilter;
     nutFilter = stringFilter;
     toneFilter = fi.lowpass(1, toneKnob); // Passive bass: 1st order LPF
@@ -184,7 +196,24 @@ bass(couple) = result, bridgeWave with {
     // articulationFrets defaults ON and glideTerm = max(legato, glide), so
     // every combination that existed before behaves as it did.
     quantizeFrets = _ <: it.interpolate_linear(articulationFrets, _, ot.quantizeFrets);
-    stringSlide = ot.smoothT60_WithoutWake(glideTerm*glideTime) : +(slideKey) : quantizeFrets;
+    // ── HATCHET: a slide MOVES ─────────────────────────────────────────────────
+    // Upstream glided with an exponential smoother: fast away, crawling in —
+    // the shape of a synth's portamento, not of a hand. A finger travels the
+    // frets at an even speed (Glide_Time ms per fret) and settles at the end;
+    // a hammer-on is the same thing, very fast.
+    ratelimit(r) = step ~ _ with { step(y, x) = y + max(0 - r, min(r, x - y)); };
+    // The switch is read RAW: the smoothed one takes a millisecond to cross 0.5,
+    // and for those first samples the string jumped to the new fret at once —
+    // every slide arrived in ~30 ms whatever its speed.
+    glideNow = max(button("Articulation_Legato"), button("Articulation_Glide"));
+    slideRate = ba.if(glideNow > 0.5, 1/(max(0.0002, glideTime)*ma.SR), 128);   // semitones per sample
+    stringSlide = ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.012) : +(slideKey) : quantizeFrets;
+    // What the fretting hand is doing to the pitch — slides, bends, vibrato —
+    // and how fast. Moving a finger along or across a string under pressure
+    // costs it energy (friction), and a slide clicks over each fret wire.
+    fingerNote = key : stringSlide : +(shift);
+    fingerSpeed = fingerNote - fingerNote' : abs : *(ma.SR) : min(400);              // semitones per second
+    fretTick = (floor(key : ratelimit(slideRate) : +(0.5)) != floor(key : ratelimit(slideRate) : +(0.5))') * (glideNow > 0.5);
     // stringSlide = ba.line(articulationLegato * 80/1000*ma.SR) : quantizeFrets;
     tensionBend = en.ar(0.001, 0.25, trigger) * pickSpeed*pickSpeed * 0.20 * looseAmt;   // up to 20 cents
     stringNote = key : stringSlide : +(shift) : clampNote : ot.smoothWaveguide : +(tensionBend + 0.03*rnd(4));
@@ -215,12 +244,21 @@ bass(couple) = result, bridgeWave with {
     // also the energy budget strikePickup meters against, and trimming that
     // would quietly change how hard the string can be driven at all.
     strengthVar = ba.db2linear(2*rnd(1));
-    // A plectrum is closer to a short shove than to a burst of harmonics: a
-    // pulse whose width is the pick's hardness and angle. The junction turns it
-    // into the pick-position comb by itself.
-    pulseW = it.interpolate_linear(strikeHardnessAdjusted, 1.2, 0.3)/1000 * (1 + 0.4*rnd(5));
-    pickPulse = en.ar(pulseW*0.3, pulseW, trigger) * fingerTravel*pickEnergy * 0.12 * looseAmt;
-    fingerEnergy = (ot.stringPluck(stringFreq, fingerTravel*pickEnergy/3, trigger) + pickPulse) * strengthVar * pickSign;
+    // ── HATCHET: the pick is the exciter ──────────────────────────────────────
+    // Upstream's exciter is a burst of the first FOUR harmonics (a bass
+    // finger). Measured on the low E it left harmonics 6-12 down 15-40 dB,
+    // where plucked-string theory has them within a few dB of the fundamental:
+    // a hollow sustain with the pick click supplying a brittle top.
+    // A plectrum lets go of a string pulled into a triangle. Here: a short
+    // pulse (its width is the pick — harder and thinner is shorter, and Loose
+    // varies the angle), through a one-pole lowpass at the note's fundamental,
+    // which is the triangle's 1/n harmonic series. The junction then cuts the
+    // pick-position comb and the pickups their own, as on a real guitar.
+    // Upstream's burst stays at a quarter, for the round core of the note.
+    pulseW = it.interpolate_linear(strikeHardnessAdjusted, 0.9, 0.25)/1000 * (1 + 0.4*rnd(5));
+    pickRelease = en.ar(pulseW*0.3, pulseW, trigger) : fi.lowpass(1, ctlFreq)
+                / (pulseW*1000) * PICK_GAIN * pow(82.4/ctlFreq, 0.85);   // the same pick, the same level up the neck
+    fingerEnergy = (pickRelease + ot.stringPluck(stringFreq, 1/3, trigger) * 0.25) * fingerTravel*pickEnergy * strengthVar * pickSign;
 
     // TODO: Come up with a nicer exciter...
     // fingerEnergy = ot.ar(it.interpolate_linear(pickSpeed, 0.15, 0.02)/stringFreq, 1/stringFreq*4, trigger) * os.osc(stringFreq) * 0.25;
@@ -242,7 +280,9 @@ bass(couple) = result, bridgeWave with {
     // ... less of it up the neck, where the click is most of what excites the string
     clickWild = looseAmt*looseAmt*0.5 * min(1, 330/ctlFreq);
     clickNoise = clickFixed*sqrt(1 - clickWild) + ot.noise*sqrt(clickWild);
-    transientEnergy = clickNoise * transientEnv : transientFilter : *(pickSign);
+    // HATCHET: the pick's release now carries the string's brightness, so the
+    // noise click is only the scrape on top of it.
+    transientEnergy = clickNoise * transientEnv * CLICK_GAIN : transientFilter : *(pickSign);
 
     bounce(efficiency, signal) = result with {
         // TODO: Nonlinear efficiency?
@@ -295,8 +335,9 @@ bass(couple) = result, bridgeWave with {
         // With the damping fixed, the same pick now puts MORE into a short string
         // than a long one (measured: +7 dB around the 12th-17th fret of the high
         // E against the low E). A real neck is close to even; this trims it.
-        neckTrim = ba.db2linear(0.75*max(0, ctlNote - 82) - 0.3*min(20, max(0, ctlNote - 60)));
-        finalExcite = (appliedThump+appliedClick)*neckTrim+hammerPulse;
+        neckTrim = ba.db2linear(0 - 0.15*min(20, max(0, ctlNote - 60)));
+        tickPulse = en.ar(0.0002, 0.0012, fretTick) * FRET_TICK * (((left+right) >= 0)*2 - 1);
+        finalExcite = (appliedThump+appliedClick)*neckTrim+hammerPulse+tickPulse;
         extraThump = it.interpolate_linear(articulationMute, mixThump, 1.5) * fingerTravel01Pow;
         // a pickup cannot be past the fretting finger: cap the tap at the middle of the sounding length
         tap(pos, gain) = _ <: (_, de.fdelay(512, min(pos*ma.SR/fOpen, 0.5*ma.SR/ctlFreq))) : - : *(gain);

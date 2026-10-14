@@ -16,6 +16,7 @@ plays:
 | Crunch | a JCM800: three 12AX7 stages, the JCM800's stack, 4x12 | punk, hard rock, classic rock rhythm |
 | Lead | a Soldano SLO: Guitarix's 12AX7 feedback cascade, Mesa 4x12 | hard rock and metal leads |
 | Metal | a boosted modern high-gain amp: tight boost, cascade + one more stage, the Engl's stack, High Gain 4x12 | NWOBHM chugs to speed metal |
+| Heavy | a chug machine: tight boost, two more stages, the Mesa's stack scooped, a 95 Hz speaker thump, Mesa 4x12 | palm-muted chugs, modern metal |
 
 Every voice ends in Guitarix's push-pull 6V6 power amp.
 

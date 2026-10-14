@@ -1,5 +1,5 @@
 /*
- * AXE — a physically modeled six-string electric guitar for Schwung / Move.
+ * HATCHET — a physically modeled six-string electric guitar for Schwung / Move.
  *
  * The string is OneTrick CHONK's waveguide bass string (Punk Labs LLC,
  * GPL-3.0-or-later, https://punklabs.com/ot-chonk), retuned for a guitar's
@@ -75,24 +75,24 @@ static const host_api_v1_t *g_host = NULL;
 /* ======================================================================== *
  *  Strings
  * ======================================================================== */
-#define AXE_STRINGS 6
-#define AXE_FRETS   24
-static const int kOpen[AXE_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D3 G3 B3 E4 */
-#define AXE_MIN_NOTE 38      /* drop D: the low string is allowed two frets below its nut */
-#define AXE_MAX_NOTE (64 + AXE_FRETS)
+#define HATCHET_STRINGS 6
+#define HATCHET_FRETS   24
+static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D3 G3 B3 E4 */
+#define HATCHET_MIN_NOTE 38      /* drop D: the low string is allowed two frets below its nut */
+#define HATCHET_MAX_NOTE (64 + HATCHET_FRETS)
 
 /* How much of every OTHER string's output is fed into each string's pick
  * point at Loose 100. Measured stable over a 25 s let-ring chord in the
  * prototype; the strings are high-Q resonators, so this is not a number to
  * raise by feel. */
-#define AXE_COUPLE 0.0006f
+#define HATCHET_COUPLE 0.0006f
 
 /* Six strings summed reach about 1.3 on a hard strummed chord. */
-#define AXE_OUT_TRIM 0.6f
+#define HATCHET_OUT_TRIM 0.6f
 
 /* A rest this long puts the pick back on a downstroke (CHONK's rule: the
  * clock runs only while nothing is held). */
-#define AXE_ALTPICK_RESET_MS 1000
+#define HATCHET_ALTPICK_RESET_MS 1000
 
 /* ======================================================================== *
  *  Parameters
@@ -109,7 +109,7 @@ static const char *kPickupOpts[] = {
     "HB Bridge", "HB Both", "HB Neck",
     "P90 Bridge", "P90 Both", "P90 Neck",
 };
-#define AXE_PICKUPS ((int)(sizeof(kPickupOpts) / sizeof(kPickupOpts[0])))
+#define HATCHET_PICKUPS ((int)(sizeof(kPickupOpts) / sizeof(kPickupOpts[0])))
 
 typedef struct {
     const char *key;      /* Schwung param key                   */
@@ -138,10 +138,10 @@ static const param_def_t PARAMS[] = {
     {"pw_range", "Bend Range",  "Midi_PitchWheel_range", K_NUM,  0,  12,   2, "st"},
     {"sens",     "Vel Sens",    NULL,                K_HOST,     0, 100, 100, "%"},
 };
-#define AXE_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
+#define HATCHET_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
 static const param_def_t *find_param(const char *key) {
-    for (int i = 0; i < AXE_PARAM_COUNT; i++)
+    for (int i = 0; i < HATCHET_PARAM_COUNT; i++)
         if (strcmp(PARAMS[i].key, key) == 0) return &PARAMS[i];
     return NULL;
 }
@@ -153,42 +153,42 @@ static int param_index(const char *key) { const param_def_t *p = find_param(key)
 typedef struct {
     DSP_Guitar  dsp;
     ZoneMap     zones;
-    FAUSTFLOAT *zone[AXE_PARAM_COUNT];
+    FAUSTFLOAT *zone[HATCHET_PARAM_COUNT];
     FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_trigger, *z_pick_up, *z_pitchwheel;
     int         note;        /* MIDI note sounding on this string, or -1 when free */
     uint32_t    age;         /* note-on counter value when it was last picked      */
     int         sustained;   /* key is up, the pedal is holding it                 */
     float       pending;     /* velocity waiting for a forced trigger edge, or -1  */
     float       prev[MOVE_FRAMES_PER_BLOCK];   /* last block, for the coupling     */
-} axe_string_t;
+} hatchet_string_t;
 
 typedef struct {
-    axe_string_t s[AXE_STRINGS];
-    float    value[AXE_PARAM_COUNT];      /* display units */
+    hatchet_string_t s[HATCHET_STRINGS];
+    float    value[HATCHET_PARAM_COUNT];      /* display units */
     uint32_t counter;
     int      sustain_pedal;
     int      next_up;                     /* 1 if the NEXT stroke is an upstroke */
     int      idle_frames;
     int      octave_transpose;
     char     module_dir[512];
-} axe_t;
+} hatchet_t;
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-static int held_count(const axe_t *a) {
+static int held_count(const hatchet_t *a) {
     int n = 0;
-    for (int i = 0; i < AXE_STRINGS; i++) if (a->s[i].note >= 0) n++;
+    for (int i = 0; i < HATCHET_STRINGS; i++) if (a->s[i].note >= 0) n++;
     return n;
 }
 
-static void set_value(axe_t *a, int i, float display) {
+static void set_value(hatchet_t *a, int i, float display) {
     const param_def_t *p = &PARAMS[i];
     float v = clampf(display, p->min, p->max);
     if (p->kind == K_PICKUP) v = floorf(v + 0.5f);
     a->value[i] = v;
     if (!p->zone) return;
     float z = (p->kind == K_TOGGLE) ? (v >= 0.5f ? 1.0f : 0.0f) : v;
-    for (int s = 0; s < AXE_STRINGS; s++)
+    for (int s = 0; s < HATCHET_STRINGS; s++)
         if (a->s[s].zone[i]) *a->s[s].zone[i] = (FAUSTFLOAT)z;
 }
 
@@ -196,8 +196,8 @@ static void set_value(axe_t *a, int i, float display) {
  *  Voice: which string plays a note
  * ======================================================================== */
 static int string_can_play(int s, int note) {
-    int low = (s == 0) ? AXE_MIN_NOTE : kOpen[s];
-    return note >= low && note <= kOpen[s] + AXE_FRETS;
+    int low = (s == 0) ? HATCHET_MIN_NOTE : kOpen[s];
+    return note >= low && note <= kOpen[s] + HATCHET_FRETS;
 }
 
 /* The string for a new note, in this order:
@@ -205,25 +205,25 @@ static int string_can_play(int s, int note) {
  *   2. the free string that plays it at the LOWEST fret — open-position
  *      fingering, which is also the brightest, longest-ringing place for it;
  *   3. nothing free: the string that can play it and was picked longest ago. */
-static int choose_string(const axe_t *a, int note) {
+static int choose_string(const hatchet_t *a, int note) {
     int best = -1, best_fret = 999;
-    for (int s = 0; s < AXE_STRINGS; s++)
+    for (int s = 0; s < HATCHET_STRINGS; s++)
         if (a->s[s].note == note) return s;
-    for (int s = 0; s < AXE_STRINGS; s++) {
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
         if (!string_can_play(s, note) || a->s[s].note >= 0) continue;
         int fret = note - kOpen[s];
         if (fret < best_fret) { best_fret = fret; best = s; }
     }
     if (best >= 0) return best;
     uint32_t oldest = 0xffffffffu;
-    for (int s = 0; s < AXE_STRINGS; s++) {
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
         if (!string_can_play(s, note)) continue;
         if (a->s[s].age < oldest) { oldest = a->s[s].age; best = s; }
     }
     return best;
 }
 
-static void string_release(axe_string_t *st) {
+static void string_release(hatchet_string_t *st) {
     if (st->z_gate) *st->z_gate = 0.0f;
     if (st->z_trigger) *st->z_trigger = 0.0f;
     st->pending = -1.0f;
@@ -231,10 +231,10 @@ static void string_release(axe_string_t *st) {
     st->sustained = 0;
 }
 
-static void note_on(axe_t *a, int note, float velocity) {
+static void note_on(hatchet_t *a, int note, float velocity) {
     int s = choose_string(a, note);
     if (s < 0) return;                       /* outside every string's range */
-    axe_string_t *st = &a->s[s];
+    hatchet_string_t *st = &a->s[s];
 
     int alt = a->value[param_index("altpick")] >= 0.5f;
     if (st->z_pick_up) *st->z_pick_up = (alt && a->next_up) ? 1.0f : 0.0f;
@@ -254,16 +254,16 @@ static void note_on(axe_t *a, int note, float velocity) {
     st->age = ++a->counter;
 }
 
-static void note_off(axe_t *a, int note) {
-    for (int s = 0; s < AXE_STRINGS; s++) {
+static void note_off(hatchet_t *a, int note) {
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
         if (a->s[s].note != note) continue;
         if (a->sustain_pedal) a->s[s].sustained = 1;
         else string_release(&a->s[s]);
     }
 }
 
-static void all_notes_off(axe_t *a) {
-    for (int s = 0; s < AXE_STRINGS; s++) string_release(&a->s[s]);
+static void all_notes_off(hatchet_t *a) {
+    for (int s = 0; s < HATCHET_STRINGS; s++) string_release(&a->s[s]);
     a->sustain_pedal = 0;
 }
 
@@ -272,7 +272,7 @@ static void all_notes_off(axe_t *a) {
  * ======================================================================== */
 static const char *kUiHierarchy =
 "{\"modes\":null,\"levels\":{"
- "\"root\":{\"label\":\"AXE\","
+ "\"root\":{\"label\":\"HATCHET\","
    "\"knobs\":[\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"ring\",\"gain\"],"
    "\"params\":["
      "\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"ring\",\"gain\","
@@ -288,13 +288,13 @@ static const char *kUiHierarchy =
 static int build_chain_params(char *buf, int len) {
     int n = 0;
     n += snprintf(buf + n, len - n, "[");
-    for (int i = 0; i < AXE_PARAM_COUNT && n < len - 384; i++) {
+    for (int i = 0; i < HATCHET_PARAM_COUNT && n < len - 384; i++) {
         const param_def_t *p = &PARAMS[i];
         if (i) n += snprintf(buf + n, len - n, ",");
         if (p->kind == K_PICKUP) {
             n += snprintf(buf + n, len - n,
                 "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", p->key, p->name);
-            for (int o = 0; o < AXE_PICKUPS; o++)
+            for (int o = 0; o < HATCHET_PICKUPS; o++)
                 n += snprintf(buf + n, len - n, "%s\"%s\"", o ? "," : "", kPickupOpts[o]);
             n += snprintf(buf + n, len - n, "],\"default\":\"%s\"}", kPickupOpts[(int)p->def]);
             continue;
@@ -328,18 +328,18 @@ static int json_get_number(const char *json, const char *key, float *out) {
     return 0;
 }
 
-static int build_state(axe_t *a, char *buf, int buf_len) {
+static int build_state(hatchet_t *a, char *buf, int buf_len) {
     int n = snprintf(buf, buf_len, "{\"octave_transpose\":%d", a->octave_transpose);
-    for (int i = 0; i < AXE_PARAM_COUNT && n < buf_len - 64; i++)
+    for (int i = 0; i < HATCHET_PARAM_COUNT && n < buf_len - 64; i++)
         n += snprintf(buf + n, buf_len - n, ",\"%s\":%.4f", PARAMS[i].key, a->value[i]);
     n += snprintf(buf + n, buf_len - n, "}");
     return n;
 }
 
-static void restore_state(axe_t *a, const char *json) {
+static void restore_state(hatchet_t *a, const char *json) {
     float f;
     if (json_get_number(json, "octave_transpose", &f) == 0) a->octave_transpose = (int)f;
-    for (int i = 0; i < AXE_PARAM_COUNT; i++)
+    for (int i = 0; i < HATCHET_PARAM_COUNT; i++)
         if (json_get_number(json, PARAMS[i].key, &f) == 0) set_value(a, i, f);
 }
 
@@ -347,7 +347,7 @@ static void restore_state(axe_t *a, const char *json) {
  *  v2 entry points
  * ======================================================================== */
 static void *v2_create_instance(const char *module_dir, const char *json_defaults) {
-    axe_t *a = new (std::nothrow) axe_t();
+    hatchet_t *a = new (std::nothrow) hatchet_t();
     if (!a) return NULL;
     a->counter = 0;
     a->sustain_pedal = 0;
@@ -359,11 +359,11 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
 
     int sr = (g_host && g_host->sample_rate > 0) ? g_host->sample_rate : MOVE_SAMPLE_RATE;
     DSP_Guitar::classInit(sr);
-    for (int s = 0; s < AXE_STRINGS; s++) {
-        axe_string_t *st = &a->s[s];
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
+        hatchet_string_t *st = &a->s[s];
         st->dsp.init(sr);
         st->dsp.buildUserInterface(&st->zones);
-        for (int i = 0; i < AXE_PARAM_COUNT; i++)
+        for (int i = 0; i < HATCHET_PARAM_COUNT; i++)
             st->zone[i] = PARAMS[i].zone ? st->zones.find(PARAMS[i].zone) : nullptr;
         st->z_gate       = st->zones.find("gate");
         st->z_gain       = st->zones.find("gain");
@@ -386,18 +386,18 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
         if ((z = st->zones.find("Bass_Thump")))         *z = 15.0f;
     }
 
-    for (int i = 0; i < AXE_PARAM_COUNT; i++) set_value(a, i, PARAMS[i].def);
+    for (int i = 0; i < HATCHET_PARAM_COUNT; i++) set_value(a, i, PARAMS[i].def);
     if (json_defaults) restore_state(a, json_defaults);
     return a;
 }
 
 static void v2_destroy_instance(void *instance) {
-    axe_t *a = (axe_t *)instance;
+    hatchet_t *a = (hatchet_t *)instance;
     if (a) delete a;
 }
 
 static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) {
-    axe_t *a = (axe_t *)instance;
+    hatchet_t *a = (hatchet_t *)instance;
     if (!a || len < 2) return;
     (void)source;
     uint8_t status = msg[0] & 0xF0, d1 = msg[1], d2 = (len > 2) ? msg[2] : 0;
@@ -419,7 +419,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
         }
         case 0xE0: {
             float bend = ((float)(((int)d2 << 7) | (int)d1) - 8192.0f) / 8192.0f;
-            for (int s = 0; s < AXE_STRINGS; s++)
+            for (int s = 0; s < HATCHET_STRINGS; s++)
                 if (a->s[s].z_pitchwheel) *a->s[s].z_pitchwheel = (FAUSTFLOAT)bend;
             break;
         }
@@ -427,7 +427,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
             if (d1 == 64) {
                 a->sustain_pedal = (d2 >= 64);
                 if (!a->sustain_pedal)
-                    for (int s = 0; s < AXE_STRINGS; s++)
+                    for (int s = 0; s < HATCHET_STRINGS; s++)
                         if (a->s[s].sustained) string_release(&a->s[s]);
             } else if (d1 == 123 || d1 == 120) {
                 all_notes_off(a);
@@ -438,7 +438,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
 }
 
 static void v2_set_param(void *instance, const char *key, const char *val) {
-    axe_t *a = (axe_t *)instance;
+    hatchet_t *a = (hatchet_t *)instance;
     if (!a || !key || !val) return;
 
     if (strcmp(key, "all_notes_off") == 0) { all_notes_off(a); return; }
@@ -449,7 +449,7 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
     if (!p) return;
     int i = (int)(p - PARAMS);
     if (p->kind == K_PICKUP) {
-        for (int o = 0; o < AXE_PICKUPS; o++)
+        for (int o = 0; o < HATCHET_PICKUPS; o++)
             if (strcmp(val, kPickupOpts[o]) == 0) { set_value(a, i, (float)o); return; }
         set_value(a, i, (float)atoi(val));
         return;
@@ -464,12 +464,12 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
 }
 
 static int v2_get_param(void *instance, const char *key, char *buf, int buf_len) {
-    axe_t *a = (axe_t *)instance;
+    hatchet_t *a = (hatchet_t *)instance;
     if (!a || !key || !buf || buf_len <= 0) return -1;
 
     if (strcmp(key, "ui_hierarchy") == 0) return snprintf(buf, buf_len, "%s", kUiHierarchy);
     if (strcmp(key, "chain_params") == 0) return build_chain_params(buf, buf_len);
-    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "AXE");
+    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "HATCHET");
     if (strcmp(key, "state") == 0) return build_state(a, buf, buf_len);
     if (strcmp(key, "octave_transpose") == 0) return snprintf(buf, buf_len, "%d", a->octave_transpose);
     /* Strings currently fretted, out of six. */
@@ -502,7 +502,7 @@ static inline void fpcr_set(uint64_t v) { __asm__ __volatile__("msr fpcr, %0" : 
 #endif
 
 static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
-    axe_t *a = (axe_t *)instance;
+    hatchet_t *a = (hatchet_t *)instance;
     if (!a || !out_lr || frames <= 0) return;
     DENORMALS_OFF();
 
@@ -511,11 +511,11 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
         a->idle_frames = 0;
     } else {
         if (a->idle_frames < sr * 4) a->idle_frames += frames;
-        if (a->idle_frames >= sr * AXE_ALTPICK_RESET_MS / 1000) a->next_up = 0;
+        if (a->idle_frames >= sr * HATCHET_ALTPICK_RESET_MS / 1000) a->next_up = 0;
     }
 
-    const float couple = AXE_COUPLE * a->value[param_index("loose")] / 100.0f;
-    const float gain = powf(10.0f, a->value[param_index("gain")] / 20.0f) * AXE_OUT_TRIM;
+    const float couple = HATCHET_COUPLE * a->value[param_index("loose")] / 100.0f;
+    const float gain = powf(10.0f, a->value[param_index("gain")] / 20.0f) * HATCHET_OUT_TRIM;
 
     float mix[MOVE_FRAMES_PER_BLOCK], tmp[MOVE_FRAMES_PER_BLOCK], junk[MOVE_FRAMES_PER_BLOCK];
     float cin[MOVE_FRAMES_PER_BLOCK], prevsum[MOVE_FRAMES_PER_BLOCK];
@@ -526,11 +526,11 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
 
         memset(mix, 0, sizeof(float) * n);
         memset(prevsum, 0, sizeof(float) * n);
-        for (int s = 0; s < AXE_STRINGS; s++)
+        for (int s = 0; s < HATCHET_STRINGS; s++)
             for (int i = 0; i < n; i++) prevsum[i] += a->s[s].prev[i];
 
-        for (int s = 0; s < AXE_STRINGS; s++) {
-            axe_string_t *st = &a->s[s];
+        for (int s = 0; s < HATCHET_STRINGS; s++) {
+            hatchet_string_t *st = &a->s[s];
             /* every OTHER string's last block, fed in at this one's pick point */
             for (int i = 0; i < n; i++) cin[i] = couple * (prevsum[i] - st->prev[i]);
 

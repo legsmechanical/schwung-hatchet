@@ -1,4 +1,4 @@
-# AXE
+# HATCHET
 
 A physically modeled six-string electric guitar for [Schwung](https://github.com/charlesvestal/schwung)
 on Ableton Move. Work in progress.

@@ -1,7 +1,7 @@
 /* Native checks on the built wrapper. They test the AUDIO, not the readback:
  * a parameter that reads back correctly and changes nothing is the failure
  * these exist to catch. */
-#include "../src/dsp/axe_plugin.cpp"
+#include "../src/dsp/hatchet_plugin.cpp"
 #include <vector>
 #include <ctime>
 
@@ -31,7 +31,7 @@ int main() {
     api->get_param(inst, "polyphony", b, sizeof b); check(atoi(b) == 0, "all strings free after release");
 
     /* allocation */
-    fresh(); axe_t *a = (axe_t *)inst;
+    fresh(); hatchet_t *a = (hatchet_t *)inst;
     midi(0x90, 64, 100); check(a->s[5].note == 64, "E4 goes to the open high string, not the 5th fret of B");
     midi(0x90, 64, 100); check(held_count(a) == 1, "the same note again re-picks its string");
     midi(0x90, 65, 100); check(a->s[4].note == 65, "F4 with the high string busy goes to the B string");

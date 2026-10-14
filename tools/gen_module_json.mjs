@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..");
-const src = readFileSync(join(repo, "src", "dsp", "axe_plugin.cpp"), "utf8");
+const src = readFileSync(join(repo, "src", "dsp", "hatchet_plugin.cpp"), "utf8");
 
 const m = src.match(/static const char \*kUiHierarchy\s*=\s*([\s\S]*?);\s*\n/);
 if (!m) { console.error("could not find kUiHierarchy in the wrapper"); process.exit(1); }

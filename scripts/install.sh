@@ -3,7 +3,7 @@
 set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-ID="axe"
+ID="hatchet"
 MOVE_HOST="${MOVE_HOST:-ableton@move.local}"
 DEST="/data/UserData/schwung/modules/sound_generators/$ID"
 cd "$REPO_ROOT"

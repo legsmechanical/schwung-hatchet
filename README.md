@@ -1,0 +1,24 @@
+# AXE
+
+A physically modeled six-string electric guitar for [Schwung](https://github.com/charlesvestal/schwung)
+on Ableton Move. Work in progress.
+
+The string is the waveguide from **OneTrick CHONK** by Punk Labs LLC
+(GPL-3.0-or-later, <https://punklabs.com/ot-chonk>), retuned for a guitar's range in
+`src/dsp/faust/guitar.dsp`: losses specified per second, magnetic pickups in eleven configurations,
+a pick point separate from the pickups, per-pick variation, hammer-ons that knock the string, and
+weak coupling between strings. Changes from upstream are marked in the source.
+
+Each of the six voices is one string, tuned E A D G B e, and plays only what that string can.
+
+```sh
+scripts/gen_dsp.sh     # Faust -> src/dsp/generated/ (workstation: brew install faust)
+scripts/test.sh        # native audio tests, no device
+scripts/build.sh       # cross-compile in Docker
+scripts/install.sh     # copy to move.local (stock Schwung tree)
+```
+
+`proto/` holds the offline renderer used to audition the model and the prototype of a lightweight
+amp and cabinet that will become a separate audio effect module.
+
+GPL-3.0-or-later.

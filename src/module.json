@@ -1,0 +1,83 @@
+{
+  "id": "axe",
+  "name": "AXE",
+  "abbrev": "AXE",
+  "version": "0.0.1",
+  "description": "Physically modeled six-string electric guitar. Waveguide strings derived from OneTrick CHONK (Punk Labs LLC), eleven pickup configurations, per-pick variation, palm mute and alternate picking.",
+  "author": "legsmechanical (string model: Punk Labs LLC)",
+  "license": "GPL-3.0-or-later",
+  "ui": "ui.js",
+  "dsp": "dsp.so",
+  "api_version": 2,
+  "capabilities": {
+    "audio_out": true,
+    "audio_in": false,
+    "midi_in": true,
+    "midi_out": false,
+    "aftertouch": false,
+    "chainable": true,
+    "component_type": "sound_generator"
+  },
+  "ui_hierarchy": {
+    "modes": null,
+    "levels": {
+      "root": {
+        "label": "AXE",
+        "knobs": [
+          "pickup",
+          "tone",
+          "bright",
+          "loose",
+          "pickpos",
+          "sustain",
+          "ring",
+          "gain"
+        ],
+        "params": [
+          "pickup",
+          "tone",
+          "bright",
+          "loose",
+          "pickpos",
+          "sustain",
+          "ring",
+          "gain",
+          {
+            "level": "picking",
+            "label": "Picking"
+          },
+          {
+            "level": "midi",
+            "label": "MIDI"
+          }
+        ]
+      },
+      "picking": {
+        "name": "Picking",
+        "knobs": [
+          "strike",
+          "mute",
+          "altpick",
+          "depth"
+        ],
+        "params": [
+          "strike",
+          "mute",
+          "altpick",
+          "depth"
+        ]
+      },
+      "midi": {
+        "name": "MIDI",
+        "knobs": [
+          "pw_range",
+          "sens"
+        ],
+        "params": [
+          "pw_range",
+          "sens"
+        ]
+      }
+    }
+  }
+}

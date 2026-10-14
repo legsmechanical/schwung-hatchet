@@ -140,6 +140,61 @@ int main() {
       check(ed > e0 - 12, "dead notes: the first 15 ms (the click) is still there");
       check(lc < l0 - 20, "choke: the note is let go after 60 ms with the key still held"); }
 
+    /* ---- styles ---- */
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Punk"); render_ms(20);
+      check(val(h, "stroke") == 1 && val(h, "voicing") == 2 && val(h, "mute_rule") == 1, "Punk sets its hand settings");
+      midi(0x90, 40, 120); render_ms(60);
+      int notes = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 40 || h->s[s].note == 47 || h->s[s].note == 52) notes++;
+      check(notes == 3, "Punk: one low note is fretted as a power chord (root, 5th, octave)");
+      check(h->s[0].rule_mute == 0, "Punk: a hard hit is open");
+      midi(0x80, 40, 0); render_ms(30); check(held_count(h) == 0, "letting go of the played note lets go of the whole power chord");
+      midi(0x90, 40, 70); render_ms(60); check(h->s[0].rule_mute > 0.5f, "Punk: a soft hit is palm-muted");
+      midi(0x80, 40, 0); render_ms(30);
+      midi(0x90, 45, 120); render_ms(300); midi(0x80, 45, 0); render_ms(100); midi(0x90, 45, 120); render_ms(5);
+      check(h->s[1].ev_up == 0 && h->next_up == 0, "Punk: downstrokes only"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Punk"); api->set_param(inst, "strum_spd", "20");
+      api->set_param(inst, "style", "Custom"); check(val(h, "strum_spd") == 20 && val(h, "voicing") == 2, "Custom keeps whatever the hands are set to");
+      api->set_param(inst, "style", "Natural"); check(val(h, "strum_spd") == 50 && val(h, "voicing") == 0, "choosing a style resets what the last one set");
+      api->set_param(inst, "style", "Punk"); api->set_param(inst, "strum_spd", "30");
+      char st[4096]; api->get_param(inst, "state", st, sizeof st); fresh(); h = (hatchet_t *)inst; api->set_param(inst, "state", st);
+      check(val(h, "style") == 2 && val(h, "strum_spd") == 30, "state: the style AND an edit made after it both come back"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "NWOBHM"); api->set_param(inst, "loose", "0"); render_ms(20);
+      midi(0x90, 40, 80); render_ms(40); check(h->s[0].rule_mute > 0.5f, "NWOBHM: an unaccented low note is muted (a chug)");
+      midi(0x80, 40, 0); render_ms(50); midi(0x90, 40, 120); render_ms(40); check(h->s[0].rule_mute == 0, "NWOBHM: an accent opens it");
+      midi(0x80, 40, 0); render_ms(50); midi(0x90, 76, 80); render_ms(40);
+      int s76 = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 76) s76 = s;
+      check(s76 >= 0 && h->s[s76].rule_mute == 0 && held_count(h) == 1, "NWOBHM: a high note is a single open lead note");
+      float w0 = *h->s[s76].z_pitchwheel; render_ms(700); float lo = 1, hi = -1;
+      for (int i = 0; i < 60; i++) { render_ms(3); float w = *h->s[s76].z_pitchwheel; lo = fminf(lo, w); hi = fmaxf(hi, w); }
+      check(w0 == 0 && hi - lo > 0.05f, "NWOBHM: a held lead note gets vibrato, after its delay"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Chicken Scratch"); render_ms(20);
+      midi(0x90, 64, 60); midi(0x90, 67, 60); midi(0x90, 71, 60); render_ms(40);
+      int dead = 0; for (int s = 0; s < 6; s++) if (h->s[s].rule_dead > 0.5f) dead++;
+      check(dead == 3, "Chicken Scratch: a soft strum is dead notes");
+      bool high = true; for (int s = 0; s < 2; s++) if (h->s[s].note >= 0) high = false;
+      check(high, "Chicken Scratch: the chord is played on the top strings"); }
+    { static double beat = 0.0; static host_api_v1_t host; memset(&host, 0, sizeof host); host.sample_rate = 44100;
+      host.get_beat_position = []() -> double { return beat; }; move_plugin_init_v2(&host);
+      fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "stroke", "Beat 16ths"); render_ms(20);
+      int ups[4]; for (int k = 0; k < 4; k++) { beat = 8.0 + k * 0.25; midi(0x90, 64, 100); render_ms(3); ups[k] = h->s[5].ev_active ? h->s[5].ev_up : (int)*h->s[5].z_pick_up; midi(0x80, 64, 0); render_ms(60); }
+      check(!ups[0] && ups[1] && !ups[2] && ups[3], "Beat 16ths: single notes go down-up-down-up on the 16ths");
+      move_plugin_init_v2(NULL); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Ethereal"); render_ms(20);
+      for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(3);
+      uint64_t t0 = ~0ull, t1 = 0; for (int s = 0; s < 6; s++) { uint64_t t = h->s[s].ev_active ? h->s[s].ev_at : h->s[s].onset; t0 = t < t0 ? t : t0; t1 = t > t1 ? t : t1; }
+      printf("      (Ethereal roll across six strings: %.0f ms)\n", (t1 - t0) / 44.1);
+      check((t1 - t0) / 44.1 > 200, "Roll: a slow arpeggiated strum"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "up_rng", "High 3"); render_ms(20);
+      for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(200);
+      uint64_t low_onset = h->s[0].onset, high_onset = h->s[5].onset;
+      for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(200);
+      check(h->next_up == 0 && h->s[0].onset == low_onset && h->s[5].onset != high_onset, "Up Range High 3: an upstroke re-picks only the top strings"); }
+    { bool all_ok = true; for (int i = 0; i < HATCHET_STYLES; i++) {
+          fresh(); api->set_param(inst, "style", kStyles[i].name); render_ms(20);
+          for (int k = 0; k < 4; k++) midi(0x90, E[k + 1], 100); size_t m0 = pcm.size(); render_ms(500);
+          if (!(i == HATCHET_STYLES - 1 || val((hatchet_t *)inst, "style") == i) || rms(m0) < 1e-3) { all_ok = false; printf("      style %s failed\n", kStyles[i].name); } }
+      check(all_ok, "every style can be chosen by name and plays a chord audibly"); }
+
     /* sleeping strings: a free string that has gone quiet is not computed */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; int asleep = 0;
       for (int s = 0; s < HATCHET_STRINGS; s++) asleep += h->s[s].asleep;
@@ -162,7 +217,7 @@ int main() {
      * neck is roughly even: the top frets were 20 dB down while the string was being picked damped. */
     { double lo_all = 1e9, hi_all = -1e9; bool repeatable = true;
       for (int note : {40, 52, 64, 74, 81, 88}) {
-          fresh(); api->set_param(inst, "loose", "0"); api->set_param(inst, "altpick", "0");   /* up- and downstrokes differ on purpose */
+          fresh(); api->set_param(inst, "loose", "0"); api->set_param(inst, "stroke", "Down Only");   /* up- and downstrokes differ on purpose */
           double lo = 1e9, hi = -1e9;
           for (int rep = 0; rep < 10; rep++) { midi(0x90, note, 110); render_ms(100); size_t m0 = pcm.size(); render_ms(400);
               double db = 20 * log10(rms(m0) + 1e-9); lo = fmin(lo, db); hi = fmax(hi, db); midi(0x80, note, 0); render_ms(700 + rep * 13); }

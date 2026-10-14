@@ -16,7 +16,392 @@
     "midi_out": false,
     "aftertouch": false,
     "chainable": true,
-    "component_type": "sound_generator"
+    "component_type": "sound_generator",
+    "chain_params": [
+      {
+        "key": "pickup",
+        "name": "Pickup",
+        "type": "enum",
+        "options": [
+          "Strat Bridge",
+          "Strat Br+Mid",
+          "Strat Middle",
+          "Strat Mid+Nk",
+          "Strat Neck",
+          "HB Bridge",
+          "HB Both",
+          "HB Neck",
+          "P90 Bridge",
+          "P90 Both",
+          "P90 Neck"
+        ],
+        "default": "Strat Neck"
+      },
+      {
+        "key": "loose",
+        "name": "Loose",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 60,
+        "unit": "%"
+      },
+      {
+        "key": "pickpos",
+        "name": "Pick Pos",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 40,
+        "unit": "%"
+      },
+      {
+        "key": "bright",
+        "name": "Brightness",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 70,
+        "unit": "%"
+      },
+      {
+        "key": "tone",
+        "name": "Tone",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 85,
+        "unit": "%"
+      },
+      {
+        "key": "sustain",
+        "name": "Sustain",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%"
+      },
+      {
+        "key": "strike",
+        "name": "Pick Hard",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%"
+      },
+      {
+        "key": "depth",
+        "name": "Pick Depth",
+        "type": "int",
+        "min": 0,
+        "max": 200,
+        "default": 100,
+        "unit": "%"
+      },
+      {
+        "key": "gain",
+        "name": "Volume",
+        "type": "int",
+        "min": -60,
+        "max": 6,
+        "default": 0,
+        "unit": "dB"
+      },
+      {
+        "key": "style",
+        "name": "Style",
+        "type": "enum",
+        "options": [
+          "Natural",
+          "Literal",
+          "Punk",
+          "Hardcore",
+          "Pop-Punk",
+          "Angular",
+          "Atmospheric",
+          "New Wave",
+          "Skank",
+          "Nervous",
+          "Goth",
+          "Ethereal",
+          "Jangle",
+          "Garage",
+          "Loud-Quiet",
+          "NWOBHM",
+          "Doom",
+          "Speed Metal",
+          "Stax",
+          "Motown",
+          "Chicken Scratch",
+          "Hard Rock",
+          "Arena",
+          "Shred-lite",
+          "Custom"
+        ],
+        "default": "Natural"
+      },
+      {
+        "key": "ring",
+        "name": "Ring",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%"
+      },
+      {
+        "key": "stroke",
+        "name": "Stroke",
+        "type": "enum",
+        "options": [
+          "Alternate",
+          "Down Only",
+          "Beat 8ths",
+          "Beat 16ths"
+        ],
+        "default": "Alternate"
+      },
+      {
+        "key": "strum",
+        "name": "Strum",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "On"
+      },
+      {
+        "key": "strum_spd",
+        "name": "Strum Speed",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%"
+      },
+      {
+        "key": "strum_rng",
+        "name": "Strum Range",
+        "type": "enum",
+        "options": [
+          "All",
+          "Low 3",
+          "High 4"
+        ],
+        "default": "All"
+      },
+      {
+        "key": "up_rng",
+        "name": "Up Range",
+        "type": "enum",
+        "options": [
+          "All",
+          "High 3"
+        ],
+        "default": "All"
+      },
+      {
+        "key": "roll",
+        "name": "Roll",
+        "type": "int",
+        "min": 0,
+        "max": 150,
+        "default": 0,
+        "unit": "ms"
+      },
+      {
+        "key": "voicing",
+        "name": "Voicing",
+        "type": "enum",
+        "options": [
+          "As Played",
+          "Power 5",
+          "Power 8",
+          "Octave"
+        ],
+        "default": "As Played"
+      },
+      {
+        "key": "voice_blw",
+        "name": "Voice Below",
+        "type": "int",
+        "min": 0,
+        "max": 127,
+        "default": 127
+      },
+      {
+        "key": "mute",
+        "name": "Palm Mute",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "Off"
+      },
+      {
+        "key": "mute_dep",
+        "name": "Mute Depth",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 70,
+        "unit": "%"
+      },
+      {
+        "key": "mute_rule",
+        "name": "Mute Rule",
+        "type": "enum",
+        "options": [
+          "None",
+          "Soft Muted",
+          "Low Muted"
+        ],
+        "default": "None"
+      },
+      {
+        "key": "accent",
+        "name": "Accent Vel",
+        "type": "int",
+        "min": 1,
+        "max": 127,
+        "default": 100
+      },
+      {
+        "key": "split",
+        "name": "Mute Below",
+        "type": "int",
+        "min": 0,
+        "max": 127,
+        "default": 52
+      },
+      {
+        "key": "dead",
+        "name": "Dead Notes",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "Off"
+      },
+      {
+        "key": "ghost",
+        "name": "Ghosts",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "Off"
+      },
+      {
+        "key": "ghost_vel",
+        "name": "Ghost Vel",
+        "type": "int",
+        "min": 1,
+        "max": 127,
+        "default": 55
+      },
+      {
+        "key": "choke",
+        "name": "Choke",
+        "type": "int",
+        "min": 0,
+        "max": 250,
+        "default": 0,
+        "unit": "ms"
+      },
+      {
+        "key": "choke_on",
+        "name": "Choke On",
+        "type": "enum",
+        "options": [
+          "All",
+          "Chords",
+          "Upstrokes"
+        ],
+        "default": "All"
+      },
+      {
+        "key": "legato",
+        "name": "Auto Legato",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "On"
+      },
+      {
+        "key": "handpos",
+        "name": "Hand Pos",
+        "type": "enum",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "On"
+      },
+      {
+        "key": "position",
+        "name": "Position",
+        "type": "enum",
+        "options": [
+          "Open",
+          "Up Neck"
+        ],
+        "default": "Open"
+      },
+      {
+        "key": "vib",
+        "name": "Vibrato",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%"
+      },
+      {
+        "key": "vib_rate",
+        "name": "Vib Rate",
+        "type": "int",
+        "min": 2,
+        "max": 9,
+        "default": 5,
+        "unit": "Hz"
+      },
+      {
+        "key": "vib_dly",
+        "name": "Vib Delay",
+        "type": "int",
+        "min": 0,
+        "max": 1000,
+        "default": 300,
+        "unit": "ms"
+      },
+      {
+        "key": "pw_range",
+        "name": "Bend Range",
+        "type": "int",
+        "min": 0,
+        "max": 12,
+        "default": 2,
+        "unit": "st"
+      },
+      {
+        "key": "sens",
+        "name": "Vel Sens",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%"
+      }
+    ]
   },
   "ui_hierarchy": {
     "modes": null,
@@ -24,31 +409,39 @@
       "root": {
         "label": "HATCHET",
         "knobs": [
+          "style",
           "pickup",
           "tone",
           "bright",
           "loose",
           "pickpos",
           "sustain",
-          "ring",
           "gain"
         ],
         "params": [
+          "style",
           "pickup",
           "tone",
           "bright",
           "loose",
           "pickpos",
           "sustain",
-          "ring",
           "gain",
           {
-            "level": "picking",
-            "label": "Picking"
+            "level": "strum",
+            "label": "Strum"
           },
           {
-            "level": "muting",
+            "level": "mute",
             "label": "Muting"
+          },
+          {
+            "level": "hand",
+            "label": "Left Hand"
+          },
+          {
+            "level": "pick",
+            "label": "Pick"
           },
           {
             "level": "midi",
@@ -56,40 +449,86 @@
           }
         ]
       },
-      "picking": {
-        "name": "Picking",
+      "strum": {
+        "name": "Strum",
         "knobs": [
-          "strike",
-          "altpick",
-          "depth",
+          "stroke",
           "strum",
           "strum_spd",
-          "legato",
-          "handpos"
+          "strum_rng",
+          "up_rng",
+          "roll",
+          "voicing",
+          "voice_blw"
         ],
         "params": [
-          "strike",
-          "altpick",
-          "depth",
+          "stroke",
           "strum",
           "strum_spd",
-          "legato",
-          "handpos"
+          "strum_rng",
+          "up_rng",
+          "roll",
+          "voicing",
+          "voice_blw"
         ]
       },
-      "muting": {
+      "mute": {
         "name": "Muting",
         "knobs": [
           "mute",
           "mute_dep",
+          "mute_rule",
+          "accent",
+          "split",
           "dead",
-          "choke"
+          "ghost",
+          "ghost_vel"
         ],
         "params": [
           "mute",
           "mute_dep",
+          "mute_rule",
+          "accent",
+          "split",
           "dead",
-          "choke"
+          "ghost",
+          "ghost_vel"
+        ]
+      },
+      "hand": {
+        "name": "Left Hand",
+        "knobs": [
+          "legato",
+          "handpos",
+          "position",
+          "vib",
+          "vib_rate",
+          "vib_dly",
+          "choke",
+          "choke_on"
+        ],
+        "params": [
+          "legato",
+          "handpos",
+          "position",
+          "vib",
+          "vib_rate",
+          "vib_dly",
+          "choke",
+          "choke_on"
+        ]
+      },
+      "pick": {
+        "name": "Pick",
+        "knobs": [
+          "strike",
+          "depth",
+          "ring"
+        ],
+        "params": [
+          "strike",
+          "depth",
+          "ring"
         ]
       },
       "midi": {

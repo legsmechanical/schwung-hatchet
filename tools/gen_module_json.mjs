@@ -39,7 +39,10 @@ catch (e) { console.error("wrapper ui_hierarchy is not valid JSON:", e.message);
 const jsonPath = join(repo, "src", "module.json");
 const mod = JSON.parse(readFileSync(jsonPath, "utf8"));
 mod.ui_hierarchy = uih;
+/* chain_params: the typed table (ranges, units, enum options). The host merges
+ * it into the table it builds from ui_hierarchy, whose bare keys carry none. */
+mod.capabilities.chain_params = JSON.parse(readFileSync(join(repo, "build", "chain_params.json"), "utf8"));
 writeFileSync(jsonPath, JSON.stringify(mod, null, 2) + "\n");
 
 const levels = Object.keys(uih.levels || {});
-console.log(`module.json: embedded ui_hierarchy — ${levels.length} levels (${levels.join(", ")})`);
+console.log(`module.json: embedded ui_hierarchy — ${levels.length} levels (${levels.join(", ")}), chain_params — ${mod.capabilities.chain_params.length} params`);

@@ -154,6 +154,13 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define CC_HAND_POS    114   /* feel: Hand Pos, >= 64 on                          */
 #define CC_STRUM       115   /* feel: Strum, >= 64 on                             */
 #define CC_CLEAR_FEEL  119   /* clear every override                              */
+/* The instrument, as overrides too (HATCHET PLAYER presets set the whole guitar) */
+#define CC_PICKUP       20   /* feel: Pickup, the option index (0-10)            */
+#define CC_PICK_POS      3   /* feel: Pick Pos                                    */
+#define CC_TONE        105   /* feel: Tone                                        */
+#define CC_BRIGHT      116   /* feel: Brightness                                  */
+#define CC_LOOSE       117   /* feel: Loose                                       */
+#define CC_PICK_HARD   118   /* feel: Pick Hard                                   */
 
 /* ======================================================================== *
  *  Parameters
@@ -988,6 +995,12 @@ static void protocol_cc(hatchet_t *a, int cc, int v) {
         case CC_HAND_POS:    set_override(a, param_index("handpos"), hi); break;
         case CC_STRUM:       set_override(a, param_index("strum"), hi); break;
         case CC_CLEAR_FEEL:  clear_overrides(a); break;
+        case CC_PICKUP:      set_override(a, param_index("pickup"), (float)(v < HATCHET_PICKUPS ? v : HATCHET_PICKUPS - 1)); break;
+        case CC_PICK_POS:    set_override(a, param_index("pickpos"), f * 100.0f); break;
+        case CC_TONE:        set_override(a, param_index("tone"), f * 100.0f); break;
+        case CC_BRIGHT:      set_override(a, param_index("bright"), f * 100.0f); break;
+        case CC_LOOSE:       set_override(a, param_index("loose"), f * 100.0f); break;
+        case CC_PICK_HARD:   set_override(a, param_index("strike"), f * 100.0f); break;
     }
 }
 
@@ -1026,7 +1039,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                         if (a->s[s].sustained) string_release(&a->s[s]);
             } else if (d1 == 123 || d1 == 120) {
                 all_notes_off(a);
-            } else if ((d1 >= 21 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
+            } else if (d1 == CC_PICK_POS || (d1 >= 20 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
                 protocol_cc(a, d1, d2);
             }
             break;

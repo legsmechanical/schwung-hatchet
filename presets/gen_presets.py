@@ -1,9 +1,20 @@
-"""The HATCHET preset library: Schwung chain patches that set up a whole
-guitar — HATCHET (the guitar), HATCHET PLAYER (the guitarist) and HATCHET AMP
-(the amp and cabinet) — in one load.
+"""The HATCHET preset library, written two ways from one table:
 
-    python3 presets/gen_presets.py      (writes presets/patches/hatchet_*.json)
-    scripts/install_presets.sh          (copies them to the Move)
+  presets/player/<Name>.json     HATCHET PLAYER presets — in PLAYER's own
+                                 preset list (the host's module presets,
+                                 /data/UserData/schwung/presets/hatchet-player).
+                                 The whole rig: style and starting pattern; the
+                                 guitar (g_*: pickup, pick, tone...), sent to
+                                 HATCHET as overrides; and the amp (a_*), sent
+                                 to HATCHET AMP with the first note played.
+  presets/patches/hatchet_*.json Full rigs — Schwung chain patches in the slot's
+                                 patch list: HATCHET (pickup, tone, pick), PLAYER
+                                 and HATCHET AMP (voice, EQ, cabinet, width) in
+                                 one load. A MIDI effect cannot reach the amp, so
+                                 only a patch sets all three.
+
+    python3 presets/gen_presets.py
+    scripts/install_presets.sh          (copies both to the Move)
 
 A Pattern preset starts on one groove; its style's other grooves and
 variations (6-12 of them) are the alternatives on PLAYER's Pattern knob.
@@ -67,6 +78,9 @@ P = [
  ("Motown Chops",      "Motown",      "1A 16th Stabs",        "Pattern", dict(pickup="Strat Middle"), {}, dict(voice="Clean", gain=30)),
  ("Chicken Scratch",   "Chicken Scratch", "1A Scratch",       "Pattern", dict(pickup="Strat Mid+Nk"), {}, dict(voice="Clean", gain=35)),
  ("Disco Funk",        "Funk",        "1A Disco 16ths",       "Pattern", dict(pickup="Strat Br+Mid"), {}, dict(voice="Clean", gain=30, presence=60)),
+ ("JB Chank",          "Chicken Scratch", "4A 9th Chank",     "Pattern", dict(pickup="Strat Middle", bright=80), {}, dict(voice="Clean", gain=30, treble=60)),
+ ("Afrobeat Lines",    "Afrobeat",    "1A Interlocking 16ths", "Pattern", dict(pickup="Strat Middle"), {}, dict(voice="Clean", gain=30, treble=60)),
+ ("Minneapolis Funk",  "Minneapolis", "1A Muted 16ths & Stabs", "Pattern", dict(pickup="Strat Br+Mid"), {}, dict(voice="Clean", gain=35, presence=60)),
  # hard rock
  ("Hard Rock Riffs",   "Hard Rock",   "1A Riff with Rests",   "Pattern", dict(pickup="HB Bridge"), {}, dict(voice="Crunch", gain=60)),
  ("Arena Anthem",      "Arena",       "2A Anthem 8ths",       "Pattern", dict(pickup="HB Both"), {}, dict(voice="Crunch", gain=55, width=30)),
@@ -84,6 +98,9 @@ AMP = dict(voice=2, gain=50, bass=50, mid=50, treble=50, presence=50, cab=0, lev
 out_dir = os.path.join(HERE, "patches"); os.makedirs(out_dir, exist_ok=True)
 for f in os.listdir(out_dir):
     if f.startswith("hatchet_"): os.remove(os.path.join(out_dir, f))
+player_dir = os.path.join(HERE, "player"); os.makedirs(player_dir, exist_ok=True)
+for f in os.listdir(player_dir):
+    if f.endswith(".json"): os.remove(os.path.join(player_dir, f))
 names = set()
 for name, style, pat, mode, guitar, player, amp in P:
     pats = pattern_names(style) or pattern_names("Natural")
@@ -96,6 +113,9 @@ for name, style, pat, mode, guitar, player, amp in P:
     a["cab"] = CABS.index(a["cab"]) if isinstance(a["cab"], str) else a["cab"]
     pl = {"v": 4, "sty": style, "pat": pat or pats[0], "mode": MODES[mode]}
     pl.update(player)
+    rig = dict(pl)
+    for k in ("pickup", "pickpos", "tone", "bright", "loose", "strike"): rig["g_" + k] = g[k]
+    for k in ("voice", "gain", "bass", "mid", "treble", "presence", "cab", "width", "level"): rig["a_" + k] = a[k]
     full = "HATCHET " + name
     chain = {
         "custom_name": full,
@@ -106,4 +126,7 @@ for name, style, pat, mode, guitar, player, amp in P:
     fn = "hatchet_" + "".join(c.lower() if c.isalnum() else "_" for c in name).strip("_") + ".json"
     with open(os.path.join(out_dir, fn), "w") as f:
         json.dump({"name": full, "version": 1, "chain": chain}, f, indent=2); f.write("\n")
-print("%d presets -> presets/patches/" % len(P))
+    # the same preset for PLAYER's own list (the host's module-preset format)
+    with open(os.path.join(player_dir, name + ".json"), "w") as f:
+        json.dump({"name": name, "module": "hatchet-player", "version": 1, "state": rig}, f, indent=2); f.write("\n")
+print("%d presets -> presets/player/ and presets/patches/" % len(P))

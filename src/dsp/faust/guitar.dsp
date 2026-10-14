@@ -71,7 +71,12 @@ tapGain4 = tapGain3;
 pickupHz = cfgSel((3300, 4500, 3300, 4500, 3200, 2300, 3000, 2200, 2700, 3400, 2600));
 pickupQ  = cfgSel((2.2,  1.6,  2.2,  1.6,  2.2,  1.5,  1.4,  1.5,  1.8,  1.6,  1.8));
 
-FRICTION = 0.5;      // dB/s of loss per semitone/s of finger movement
+// Friction: a finger moving along or across a string under pressure costs it
+// energy. In dB per semitone travelled (dB/s per semitone/s), so a slide loses
+// by DISTANCE, whatever its speed: about 8 dB over seven frets.
+FRICTION = 1.2;       // sliding along the string (legato slides, slide pads)
+BEND_FRICTION = 0.3;  // pushing across it (bends, vibrato): a held vibrato must not choke
+SLIDE_TILT = 0.06;    // a sliding fingertip also takes the top off (at full speed)
 FRET_TICK = 0.006;
 CLICK_GAIN = 0.4;
 PICK_GAIN = 0.9;
@@ -88,7 +93,10 @@ FRET_TILT = 0.02;    // and each reflection this much darker (before loopScale)
 STIFF = 1.0;
 DISP_STAGES = 4;
 bass(couple) = result, bridgeWave with {
-    hammerTrig = (key != key') * (articulationLegato > 0.5) * (ot.input.gate > 0.5) * (1 - trigger);
+    // A hammer-on or pull-off knocks the string; a SLIDE does not (it travels,
+    // it does not strike), so the knock is for fast re-frets only — the wrapper
+    // sends a hammer at 0.6 ms per fret and a slide at 18.
+    hammerTrig = (key != key') * (articulationLegato > 0.5) * (ot.input.gate > 0.5) * (1 - trigger) * (glideTime < 0.002);
     fOpen = ba.midikey2hz(openKey);
     // ── CONTROL-RATE PITCH ─────────────────────────────────────────────────
     // Where the note is HEADED, from sliders alone, so Faust evaluates it once
@@ -201,7 +209,9 @@ bass(couple) = result, bridgeWave with {
     // The pick touching a ringing string damps it briefly — for half a period
     // at most, so it never outlasts the pluck that follows.
     pickContact = 1 - 0.5*looseAmt*en.ar(0.0003, min(0.004, 0.5/ctlFreq), trigger);
-    frictionLoss = 1 - min(60, fingerSpeed*FRICTION) * (0.1151/2) / ctlFreq;       // dB/s -> per bounce
+    // per bounce at the pitch the string IS at (mid-slide it is not yet at
+    // the target, and reflects less often); a hammer-on does not slide
+    frictionLoss = 1 - min(400, slideSpeed*FRICTION*(glideTime >= 0.002) + bendSpeed*BEND_FRICTION) * (0.1151/2) / stringFreq;
     bounceEfficiency = max(effSmooth, effHeld) * pickContact * frictionLoss;
 
     stringThicknessDamping = stringNote : it.remap(minNote+6, maxNote-6, 0, 1) : max(0) : min(1) : it.interpolate_linear(_, 0.75, 1);
@@ -209,7 +219,8 @@ bass(couple) = result, bridgeWave with {
 
 
     // stringFilter = fi.lowpass(1, stringCutoff);
-    loopTilt = (it.interpolate_linear(stringBrightness, 0.1, 0.04) * ba.if(wound, 1.3, 0.75) + FRET_TILT*fretted + muteRaw*0.15) * loopScale;
+    loopTilt = (it.interpolate_linear(stringBrightness, 0.1, 0.04) * ba.if(wound, 1.3, 0.75) + FRET_TILT*fretted
+               + SLIDE_TILT*min(1, slideSpeed/40) + muteRaw*0.15) * loopScale;
     // ^ a palm on the strings takes the top off first: the thud of a chug
     stringFilter = ot.filter.pinking(loopTilt);
     
@@ -245,8 +256,13 @@ bass(couple) = result, bridgeWave with {
     // What the fretting hand is doing to the pitch — slides, bends, vibrato —
     // and how fast. Moving a finger along or across a string under pressure
     // costs it energy (friction), and a slide clicks over each fret wire.
-    fingerNote = key : stringSlide : +(shift);
-    fingerSpeed = fingerNote - fingerNote' : abs : *(ma.SR) : min(400);              // semitones per second
+    // Speed is read from the hand's SMOOTH travel, not from the fretted pitch:
+    // that moves in steps (frets), so its rate was zero between frets and a
+    // one-sample spike at each — and the friction almost never applied.
+    handTravel = key : ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.012);
+    speedOf(x) = x - x' : abs : *(ma.SR) : min(400);                                  // semitones per second
+    slideSpeed = speedOf(handTravel + slideKey) : si.smooth(ba.tau2pole(0.004));
+    bendSpeed = speedOf(shift) : si.smooth(ba.tau2pole(0.004));
     fretTick = (floor(key : ratelimit(slideRate) : +(0.5)) != floor(key : ratelimit(slideRate) : +(0.5))') * (glideNow > 0.5);
     // stringSlide = ba.line(articulationLegato * 80/1000*ma.SR) : quantizeFrets;
     tensionBend = en.ar(0.001, 0.25, trigger) * pickSpeed*pickSpeed * 0.20 * looseAmt;   // up to 20 cents

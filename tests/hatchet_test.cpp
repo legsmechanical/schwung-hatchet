@@ -235,6 +235,13 @@ int main() {
       api->set_param(inst, "ring", "30"); check(fabsf(val(h, "ring") - 30) < 0.01f, "turning Ring yourself takes it back from the override");
       check(fabsf(val(h, "roll") - 75.6f) < 0.5f, "... the other overrides stay");
       midi(0xB0, 119, 0); check(val(h, "roll") == 0 && !on(h, "mute"), "CC 119 clears every override"); }
+    { /* the instrument as overrides: a PLAYER preset sets the whole guitar */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; char b3[64];
+      midi(0xB0, 20, 8); midi(0xB0, 105, 64); midi(0xB0, 118, 127);
+      api->get_param(inst, "pickup", b3, sizeof b3); int pk = atoi(b3); api->get_param(inst, "tone", b3, sizeof b3);
+      check(pk == 8 && fabsf(atof(b3) - 50.4f) < 0.5f && val(h, "strike") > 99, "CC 20 / 105 / 118 set Pickup (P90 Bridge), Tone and Pick Hard, shown on HATCHET's knobs");
+      char st[4096]; api->get_param(inst, "state", st, sizeof st);
+      check(strstr(st, "\"pickup\":4.0") != NULL, "... as overrides: the saved Pickup is still yours"); }
     { /* vibrato: on a held lead note or a held double-stop, never a chord */
       fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "vib", "40"); api->set_param(inst, "vib_dly", "100"); render_ms(20);
       auto wobble = [&](int s) { float lo = 1, hi = -1; for (int i = 0; i < 60; i++) { render_ms(3); float w = *h->s[s].z_pitchwheel; lo = fminf(lo, w); hi = fmaxf(hi, w); } return hi - lo; };

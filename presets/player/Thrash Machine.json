@@ -1,0 +1,26 @@
+{
+  "name": "Thrash Machine",
+  "module": "hatchet-player",
+  "version": 1,
+  "state": {
+    "v": 4,
+    "sty": "Thrash",
+    "pat": "1A Downpicked 16ths",
+    "mode": 2,
+    "g_pickup": 5,
+    "g_pickpos": 40,
+    "g_tone": 85,
+    "g_bright": 70,
+    "g_loose": 60,
+    "g_strike": 75,
+    "a_voice": 5,
+    "a_gain": 60,
+    "a_bass": 50,
+    "a_mid": 40,
+    "a_treble": 50,
+    "a_presence": 50,
+    "a_cab": 0,
+    "a_width": 0,
+    "a_level": 0
+  }
+}

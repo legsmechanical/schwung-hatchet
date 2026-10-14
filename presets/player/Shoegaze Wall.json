@@ -1,0 +1,26 @@
+{
+  "name": "Shoegaze Wall",
+  "module": "hatchet-player",
+  "version": 1,
+  "state": {
+    "v": 4,
+    "sty": "Shoegaze",
+    "pat": "1A Wall of Strums",
+    "mode": 2,
+    "g_pickup": 9,
+    "g_pickpos": 40,
+    "g_tone": 85,
+    "g_bright": 70,
+    "g_loose": 80,
+    "g_strike": 50,
+    "a_voice": 1,
+    "a_gain": 75,
+    "a_bass": 50,
+    "a_mid": 50,
+    "a_treble": 50,
+    "a_presence": 50,
+    "a_cab": 0,
+    "a_width": 60,
+    "a_level": 0
+  }
+}

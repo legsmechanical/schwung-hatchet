@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Copy the HATCHET preset library (presets/patches/hatchet_*.json, from
-# presets/gen_presets.py) to the Move's patch folder. dAVEBOx's patches folder
-# is a symlink to the same one. Touches only hatchet_* files: a library file
-# that is no longer generated is removed, nothing else is. No restart.
+# Install the HATCHET preset library (presets/gen_presets.py) on the Move:
+#   presets/player/*.json    -> /data/UserData/schwung/presets/hatchet-player/  (PLAYER's own list)
+#   presets/patches/*.json   -> /data/UserData/schwung/patches/                  (full rigs)
+# dAVEBOx's presets and patches folders are symlinks to these. Only the
+# library's own files are written: presets you saved yourself are untouched,
+# and old library patches (hatchet_*) are replaced. No restart.
 set -e
 cd "$(dirname "$0")/.."
 MOVE_HOST="${MOVE_HOST:-ableton@move.local}"
-DEST=/data/UserData/schwung/patches
-ls presets/patches/hatchet_*.json >/dev/null
-ssh "$MOVE_HOST" "mkdir -p $DEST && cd $DEST && for f in hatchet_*.json; do [ -f \"\$f\" ] && mv \"\$f\" \"\$f.old\"; done; true"
-scp -q presets/patches/hatchet_*.json "$MOVE_HOST:$DEST/"
-ssh "$MOVE_HOST" "cd $DEST && rm -f hatchet_*.json.old && chmod a+rw hatchet_*.json && ls hatchet_*.json | wc -l"
-echo "=== presets installed to $DEST ==="
+PDIR=/data/UserData/schwung/presets/hatchet-player
+CDIR=/data/UserData/schwung/patches
+ssh "$MOVE_HOST" "mkdir -p '$PDIR' '$CDIR' && cd '$CDIR' && rm -f hatchet_*.json"
+scp -q presets/player/*.json "$MOVE_HOST:$PDIR/"
+scp -q presets/patches/hatchet_*.json "$MOVE_HOST:$CDIR/"
+ssh "$MOVE_HOST" "chmod a+rw '$PDIR'/*.json '$CDIR'/hatchet_*.json; echo \$(ls '$PDIR' | wc -l) PLAYER presets, \$(ls '$CDIR'/hatchet_*.json | wc -l) full-rig patches"

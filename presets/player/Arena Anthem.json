@@ -1,0 +1,26 @@
+{
+  "name": "Arena Anthem",
+  "module": "hatchet-player",
+  "version": 1,
+  "state": {
+    "v": 4,
+    "sty": "Arena",
+    "pat": "2A Anthem 8ths",
+    "mode": 2,
+    "g_pickup": 6,
+    "g_pickpos": 40,
+    "g_tone": 85,
+    "g_bright": 70,
+    "g_loose": 60,
+    "g_strike": 50,
+    "a_voice": 2,
+    "a_gain": 55,
+    "a_bass": 50,
+    "a_mid": 50,
+    "a_treble": 50,
+    "a_presence": 50,
+    "a_cab": 0,
+    "a_width": 30,
+    "a_level": 0
+  }
+}

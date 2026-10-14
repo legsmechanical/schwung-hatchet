@@ -1,0 +1,56 @@
+{
+  "name": "HATCHET Afrobeat Lines",
+  "version": 1,
+  "chain": {
+    "custom_name": "HATCHET Afrobeat Lines",
+    "synth": {
+      "module": "hatchet",
+      "config": {
+        "state": {
+          "pickup": 2,
+          "loose": 60,
+          "pickpos": 40,
+          "bright": 70,
+          "tone": 85,
+          "sustain": 100,
+          "strike": 50,
+          "depth": 100,
+          "gain": 0
+        }
+      },
+      "bypassed": 0
+    },
+    "midi_fx": [
+      {
+        "type": "hatchet-player",
+        "params": {
+          "state": {
+            "v": 4,
+            "sty": "Afrobeat",
+            "pat": "1A Interlocking 16ths",
+            "mode": 2
+          }
+        }
+      }
+    ],
+    "audio_fx": [
+      {
+        "type": "hatchet-amp",
+        "params": {
+          "state": {
+            "voice": 0,
+            "gain": 30,
+            "bass": 50,
+            "mid": 50,
+            "treble": 60,
+            "presence": 50,
+            "cab": 0,
+            "level": 0,
+            "width": 0
+          }
+        },
+        "bypassed": 0
+      }
+    ]
+  }
+}

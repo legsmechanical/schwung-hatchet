@@ -1,0 +1,26 @@
+{
+  "name": "Doom Sludge",
+  "module": "hatchet-player",
+  "version": 1,
+  "state": {
+    "v": 4,
+    "sty": "Doom",
+    "pat": "1A Slow Riff",
+    "mode": 2,
+    "g_pickup": 7,
+    "g_pickpos": 40,
+    "g_tone": 70,
+    "g_bright": 70,
+    "g_loose": 60,
+    "g_strike": 50,
+    "a_voice": 5,
+    "a_gain": 55,
+    "a_bass": 65,
+    "a_mid": 50,
+    "a_treble": 50,
+    "a_presence": 50,
+    "a_cab": 0,
+    "a_width": 0,
+    "a_level": 0
+  }
+}

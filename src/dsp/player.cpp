@@ -115,6 +115,7 @@ static const struct { const char *name, *set; } kStyles[] = {
     /* post-punk */
     {"Angular",        "stroke=3 strum_rng=2 position=1 voicing=3 voice_split=72 choke=80 choke_on=1 ghost=1 ghost_vel=60 legato=0"},
     {"Atmospheric",    "stroke=2 roll=35 ring=70 position=1 voicing=3 voice_split=76 vib=15 vib_dly=400 drones=1"},
+    {"Motorik",        "stroke=1 strum_spd=80 strum_rng=2 mute_rule=1 accent=100 mute_dep=45 position=1 legato=0"},
     /* new wave */
     {"New Wave",       "stroke=2 strum_spd=70 strum_rng=2 mute_rule=1 accent=95 mute_dep=40 position=1 lift=1"},
     {"Skank",          "stroke=2 strum_rng=2 up_rng=1 choke=90 position=1 lift=1"},
@@ -126,95 +127,74 @@ static const struct { const char *name, *set; } kStyles[] = {
     {"Jangle",         "stroke=3 roll=25 ring=60 strum_spd=55 drones=1"},
     {"Garage",         "stroke=2 strum_spd=75 voicing=1 voice_split=72 mute_rule=1 accent=100 mute_dep=45 legato=0"},
     {"Loud-Quiet",     "stroke=2 strum_spd=70 mute_rule=1 accent=85 mute_dep=80"},
+    {"Shoegaze",       "stroke=2 roll=20 ring=100 strum_spd=40 vib=25 vib_rate=4 vib_dly=0 drones=1"},
     /* classic metal */
     {"NWOBHM",         "stroke=0 strum_spd=85 strum_rng=1 voicing=1 voice_split=55 mute_rule=2 split=55 accent=100 mute_dep=75 vib=35 vib_rate=6 vib_dly=250 voicing_hi=4"},
     {"Doom",           "stroke=1 strum_spd=60 strum_rng=1 voicing=2 voice_split=57 ring=40 vib=40 vib_dly=300"},
     {"Speed Metal",    "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=55 accent=95 mute_dep=70 vib=30"},
+    {"Thrash",         "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=57 accent=100 mute_dep=78 legato=0 vib=30 vib_rate=7"},
     /* soul */
     {"Stax",           "stroke=3 strum_rng=2 choke=110 choke_on=1 position=1 vib=12 vib_dly=350 voicing_hi=5 voice_split=60"},
     {"Motown",         "stroke=3 strum_spd=85 strum_rng=2 choke=70 choke_on=1 position=1 lift=1"},
     {"Chicken Scratch","stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=75 choke=50 position=1 lift=1"},
+    {"Funk",           "stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=70 choke=45 position=1 lift=1"},
     /* hard rock */
     {"Hard Rock",      "stroke=0 strum_spd=70 voicing=2 voice_split=55 ring=35 vib=25 vib_rate=6"},
     {"Arena",          "stroke=2 strum_spd=50 voicing=2 voice_split=55 ring=60 vib=30"},
+    {"Glam",           "stroke=0 strum_spd=65 voicing=2 voice_split=55 ring=40 vib=20"},
     {"Shred-lite",     "stroke=0 voicing=2 voice_split=52 position=1 vib=40 vib_rate=7 vib_dly=200"},
     {"Custom",         NULL},
 };
 #define N_STYLES ((int)(sizeof(kStyles) / sizeof(kStyles[0])))
-enum { S_NATURAL = 0, S_LITERAL, S_PUNK, S_HARDCORE, S_POPPUNK, S_ANGULAR, S_ATMOS,
+enum { S_NATURAL = 0, S_LITERAL, S_PUNK, S_HARDCORE, S_POPPUNK, S_ANGULAR, S_ATMOS, S_MOTORIK,
        S_NEWWAVE, S_SKANK, S_NERVOUS, S_GOTH, S_ETHEREAL, S_JANGLE,
-       S_GARAGE, S_LOUDQUIET, S_NWOBHM, S_DOOM, S_SPEED, S_STAX,
-       S_MOTOWN, S_CHICKEN, S_HARDROCK, S_ARENA, S_SHRED, S_CUSTOM };
+       S_GARAGE, S_LOUDQUIET, S_SHOEGAZE, S_NWOBHM, S_DOOM, S_SPEED, S_THRASH, S_STAX,
+       S_MOTOWN, S_CHICKEN, S_FUNK, S_HARDROCK, S_ARENA, S_GLAM, S_SHRED, S_CUSTOM };
+
+/* The style list before 2026-10-14's additions: old saved states index it. */
+static const char *kOldStyles[] = {"Natural", "Literal", "Punk", "Hardcore", "Pop-Punk", "Angular", "Atmospheric",
+    "New Wave", "Skank", "Nervous", "Goth", "Ethereal", "Jangle", "Garage", "Loud-Quiet", "NWOBHM", "Doom",
+    "Speed Metal", "Stax", "Motown", "Chicken Scratch", "Hard Rock", "Arena", "Shred-lite", "Custom"};
+static int style_by_name(const char *n) {
+    for (int i = 0; i < N_STYLES; i++) if (!strcmp(kStyles[i].name, n)) return i;
+    return -1;
+}
 
 /* ======================================================================== *
  *  Patterns
  * ======================================================================== */
-/* Each pattern belongs to a style and is named for its rhythm; the Pattern
- * knob lists only the current style's. `old` is the name it had before
- * (2026-10-14), still accepted by set_param and in old saved states.
- * swing > 0 swings the off-16ths; < 0 swings the off-EIGHTHS by -swing (a shuffle).
- * The table's ORDER is what old saved states index into: append, never reorder. */
-typedef struct { const char *name; const char *steps; int style; int swing; const char *old; } pattern_t;
-
-static const pattern_t kPatterns[] = {
-    {"8th Downstrokes",  "D.d.D.d.D.d.D.d.",                 S_PUNK,      0, "Punk 8ths"},
-    {"16th Downpicking", "DdDdDdDdDdDdDdDd",                 S_HARDCORE,  0, "Hardcore"},
-    {"Off-beat Stabs",   "..D-..D-..D-..D-",                 S_PUNK,      0, "Clash Stabs"},
-    {"16th Down-Up",     "DuduDuduDuduDudu",                 S_POPPUNK,   0, "Buzzcocks 16ths"},
-    {"Scratch & Stab",   "H.x.-.H.x.H-x...",                 S_ANGULAR,   0, "Gang of Four"},
-    {"High Ostinato",    "4.3.2.3.4.3.2.3.",                 S_ATMOS,     0, "Joy Div Ostinato"},
-    {"Choked 8ths",      "D-D-D-D-D-D-D-D-",                 S_ANGULAR,   0, "Wire Choke"},
-    {"Muted 8ths",       "m.m.m.m.m.m.m.m.",                 S_NEWWAVE,   0, "Cars Chug"},
-    {"Off-beat Skank",   "..k-..k-..k-..k-",                 S_SKANK,     0, "Police Skank"},
-    {"16th Scratch",     "HxkxHxkxHxkxHxkx",                 S_NERVOUS,   0, "Heads Scratch"},
-    {"16th Drive",       "DuduDuduDuduDudu",                 S_GOTH,      0, "Sisters Drive"},
-    {"Arpeggio",         "1.2.3.4.3.2.1.2.",                 S_ETHEREAL,  0, "Cure Arpeggio"},
-    {"Sparse Stabs",     "D.......D...D...",                 S_GOTH,      0, "Bauhaus Stabs"},
-    {"Jangle Arpeggio",  "1324132413241324",                 S_JANGLE,    0, "Marr Jangle"},
-    {"Dyad 8ths",        "m.m.m.M.m.m.m.M.",                 S_GARAGE,    0, "Strokes 8ths"},
-    {"Picked Arpeggio",  "1.2.3.4.2.3.4.3.",                 S_JANGLE,    0, "REM Arpeggio"},
-    {"Quiet Verse",      "m.m.m.m.m.m.m.m.",                 S_LOUDQUIET, 0, "Pixies Verse"},
-    {"Loud Chorus",      "D.dUD.dUD.dUD.dU",                 S_LOUDQUIET, 0, "Pixies Chorus"},
-    {"Gallop",           "M.mmM.mmM.mmM.mm",                 S_NWOBHM,    0, "Maiden Gallop"},
-    {"Chug & Accents",   "mmmmMmmmmmmmM.M.",                 S_NWOBHM,    0, "Priest Chug"},
-    {"Slow Riff",        "M.......M...M.M.",                 S_DOOM,      0, "Sabbath Riff"},
-    {"8th Downpicking",  "M.M.M.M.M.M.M.M.",                 S_SPEED,     0, "Motorhead 8ths"},
-    {"Ring Out",         "M...............M.......M.....M.", S_ARENA,     0, "Dio Ring"},
-    {"Stabs on 2 & 4",   "....H-......H-..",                 S_STAX,      0, "Stax 2 and 4"},
-    {"Picked Figure",    "1.2.3.2.1.3.2.3.",                 S_STAX,     20, "Mayfield Figure"},
-    {"16th Stabs",       "x.H.x.H.x.H.x.H.",                 S_MOTOWN,    0, "Motown 16ths"},
-    {"Scratch",          "xxxHxxkHxxxHxxkx",                 S_CHICKEN,   0, "Chicken Scratch"},
-    {"Riff with Rests",  "D..-D.D-..D...D-",                 S_HARDROCK,  0, "ACDC Riff"},
-    {"Ring Out",         "D.......D.D.....",                 S_HARDROCK,  0, "Zeppelin Ring"},
-    {"Shuffle",          "D.u.D.u.D.u.D.u.",                 S_HARDROCK,-66, "Lizzy Shuffle"},
-    {"Downstrums",       "D...d...D...d...",                 S_NATURAL,   0, "Downstrums"},
-    {"Down-Up 8ths",     "D.u.d.u.D.u.d.u.",                 S_NATURAL,   0, "Down-Up 8ths"},
-    {"Bass-Strum",       "b...d.u.b...d.u.",                 S_NATURAL,   0, "Folk Bass-Strum"},
-};
+/* The pattern library: src/dsp/patterns.h, generated by tools/patterns.py.
+ * Each style has grooves (numbered) and variations of each (lettered: A the
+ * main figure, B busier, C sparser, D a break), shown as "1A Gallop"; the
+ * Pattern knob lists only the current style's.
+ * swing > 0 swings the off-16ths; < 0 swings the off-EIGHTHS by -swing (a shuffle). */
+typedef struct { const char *name; const char *steps; const char *style; int swing; } pattern_t;
+#include "patterns.h"
 #define N_PATTERNS ((int)(sizeof(kPatterns) / sizeof(kPatterns[0])))
-#define STYLE_PATTERNS 8      /* the most one style may have: the Pattern knob's range */
+#define STYLE_PATTERNS 16     /* the most one style may have: the Pattern knob's range */
+#define N_LEGACY ((int)(sizeof(kLegacyPatterns) / sizeof(kLegacyPatterns[0])))
+static int g_pstyle[N_PATTERNS];  /* each pattern's style index, from its name (filled at init) */
+static void resolve_pattern_styles(void) {
+    for (int i = 0; i < N_PATTERNS; i++) g_pstyle[i] = style_by_name(kPatterns[i].style);
+}
 
 /* The k-th pattern of a style (its index in kPatterns), counting in table
  * order. A style with none of its own (Literal, Shred-lite, Custom) plays
  * Natural's. */
 static int style_has_patterns(int style) {
-    for (int i = 0; i < N_PATTERNS; i++) if (kPatterns[i].style == style) return 1;
+    for (int i = 0; i < N_PATTERNS; i++) if (g_pstyle[i] == style) return 1;
     return 0;
 }
 static int style_pattern_count(int style) {
     if (!style_has_patterns(style)) style = S_NATURAL;
-    int n = 0; for (int i = 0; i < N_PATTERNS; i++) n += kPatterns[i].style == style;
+    int n = 0; for (int i = 0; i < N_PATTERNS; i++) n += g_pstyle[i] == style;
     return n < STYLE_PATTERNS ? n : STYLE_PATTERNS;
 }
 static int style_pattern(int style, int k) {
     if (!style_has_patterns(style)) style = S_NATURAL;
     int last = -1;
-    for (int i = 0; i < N_PATTERNS; i++) if (kPatterns[i].style == style) { last = i; if (k-- == 0) return i; }
+    for (int i = 0; i < N_PATTERNS; i++) if (g_pstyle[i] == style) { last = i; if (k-- == 0) return i; }
     return last;
-}
-static int local_index(int g) {                   /* a pattern's place in its style's list */
-    int k = 0; for (int i = 0; i < g; i++) k += kPatterns[i].style == kPatterns[g].style;
-    return k;
 }
 
 /* ======================================================================== *
@@ -792,6 +772,7 @@ static void *create_instance(const char *module_dir, const char *config_json) {
     player_t *p = new (std::nothrow) player_t();
     if (!p) return NULL;
     for (int i = 0; i < N_STYLES; i++) kStyleOpts[i] = kStyles[i].name;
+    resolve_pattern_styles();
     memset(p, 0, sizeof *p);
     for (int i = 0; i < N_PARAMS; i++) p->value[i] = PARAMS[i].def;
     set_value(p, pidx("style"), 0);                  /* Natural: its settings, feel and first pattern */
@@ -949,22 +930,42 @@ static int build_hierarchy(const player_t *p, char *buf, int len) {
     return n;
 }
 
-/* A pattern by name: one of the current style's, or (any style) its full
- * "Style: Rhythm" name or the name it had before 2026-10-14 — those also
- * choose its style. Returns 1 if found. */
-static int set_pattern_by_name(player_t *p, const char *v) {
-    int style = val(p, "style"), n = style_pattern_count(style);
+/* A pattern by name: one of the current style's ("1A Gallop"), or any
+ * style's full "Style: 1A Gallop", or a name from before the library
+ * ("Maiden Gallop") — those also choose its style. Returns 1 if found. */
+static int choose_pattern(player_t *p, int style, const char *name) {
+    int n = style_pattern_count(style);
     for (int k = 0; k < n; k++)
-        if (!strcmp(v, kPatterns[style_pattern(style, k)].name)) { set_value(p, pidx("pattern"), k); return 1; }
-    for (int g = 0; g < N_PATTERNS; g++) {
-        char full[64]; snprintf(full, sizeof full, "%s: %s", kStyles[kPatterns[g].style].name, kPatterns[g].name);
-        if (!strcmp(v, full) || !strcmp(v, kPatterns[g].old)) {
-            set_value(p, pidx("style"), kPatterns[g].style);
-            set_value(p, pidx("pattern"), local_index(g));
+        if (!strcmp(name, kPatterns[style_pattern(style, k)].name)) {
+            if (val(p, "style") != style) set_value(p, pidx("style"), style);
+            set_value(p, pidx("pattern"), k);
             return 1;
         }
-    }
     return 0;
+}
+static int set_pattern_by_name(player_t *p, const char *v) {
+    if (choose_pattern(p, val(p, "style"), v)) return 1;
+    const char *colon = strstr(v, ": ");
+    if (colon) {
+        char st[32]; snprintf(st, sizeof st, "%.*s", (int)(colon - v), v);
+        int style = style_by_name(st);
+        if (style >= 0 && choose_pattern(p, style, colon + 2)) return 1;
+    }
+    for (int i = 0; i < N_LEGACY; i++)
+        if (!strcmp(v, kLegacyPatterns[i].old))
+            return choose_pattern(p, style_by_name(kLegacyPatterns[i].style), kLegacyPatterns[i].name);
+    return 0;
+}
+
+/* A string value from a state blob: "key":"value". */
+static int state_string(const char *json, const char *key, char *out, int len) {
+    char k[40]; snprintf(k, sizeof k, "\"%s\":\"", key);
+    const char *q = strstr(json, k);
+    if (!q) return 0;
+    q += strlen(k);
+    int n = 0; while (q[n] && q[n] != '"' && n < len - 1) { out[n] = q[n]; n++; }
+    out[n] = 0;
+    return 1;
 }
 
 static void set_param(void *inst, const char *key, const char *v) {
@@ -973,21 +974,38 @@ static void set_param(void *inst, const char *key, const char *v) {
     if (!strcmp(key, "state")) {
         const char *ver = strstr(v, "\"v\":");
         int version = ver ? atoi(ver + 4) : 1;
-        /* Before v3 "pattern" indexed the whole pattern list and Set Style
-         * picked its style: that pattern's style wins, then its place in it. */
-        int old_pattern = -1;
+        /* Which style and pattern. From v4 they are saved by NAME, so adding
+         * styles or patterns never moves what a saved set plays. Before:
+         *   v1, v2  "pattern" indexed the whole old pattern list (and Set
+         *           Style picked its style): kLegacyPatterns;
+         *   v3      "style" indexed the old style list (kOldStyles) and
+         *           "pattern" the old patterns of that style, in order. */
+        int style = -1; char pat[64] = "";
+        char sty[32];
+        if (version >= 4) {
+            if (state_string(v, "sty", sty, sizeof sty)) style = style_by_name(sty);
+            state_string(v, "pat", pat, sizeof pat);
+        } else {
+            const char *q = strstr(v, "\"style\":"), *r = strstr(v, "\"pattern\":");
+            int so = q ? atoi(q + 8) : -1, po = r ? atoi(r + 10) : -1;
+            if (version < 3 && po >= 0 && po < N_LEGACY) {
+                style = style_by_name(kLegacyPatterns[po].style);
+                snprintf(pat, sizeof pat, "%s", kLegacyPatterns[po].name);
+            } else if (version == 3 && so >= 0 && so < (int)(sizeof kOldStyles / sizeof kOldStyles[0])) {
+                style = style_by_name(kOldStyles[so]);
+                for (int i = 0, k = 0; i < N_LEGACY; i++)
+                    if (!strcmp(kLegacyPatterns[i].style, kOldStyles[so]) && k++ == po) { snprintf(pat, sizeof pat, "%s", kLegacyPatterns[i].name); break; }
+            }
+        }
+        if (style >= 0) set_value(p, pidx("style"), style);
+        if (pat[0] && style >= 0) choose_pattern(p, style, pat);
         for (int i = 0; i < N_PARAMS; i++) {
+            if (!strcmp(PARAMS[i].key, "style") || !strcmp(PARAMS[i].key, "pattern")) continue;
             char s[40]; snprintf(s, sizeof s, "\"%s\":", PARAMS[i].key);
             const char *q = strstr(v, s);
             if (!q) continue;
             int x = atoi(q + strlen(s));
             if (version < 2 && !strcmp(PARAMS[i].key, "mode") && x == 1) x = 2;   /* "Play" */
-            if (version < 3 && !strcmp(PARAMS[i].key, "pattern")) {
-                old_pattern = x < 0 ? 0 : (x >= N_PATTERNS ? N_PATTERNS - 1 : x);
-                set_value(p, pidx("style"), kPatterns[old_pattern].style);
-                x = local_index(old_pattern);
-            }
-            if (version < 3 && !strcmp(PARAMS[i].key, "style") && old_pattern >= 0) continue;
             set_value(p, i, x);
         }
         read_key(p);
@@ -1014,8 +1032,11 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
     if (!strcmp(key, "ui_hierarchy")) return build_hierarchy(p, buf, len);
     if (!strcmp(key, "chain_params")) return build_params_json(p, buf, len);
     if (!strcmp(key, "state")) {
-        int n = snprintf(buf, len, "{\"v\":3");
-        for (int i = 0; i < N_PARAMS; i++) n += snprintf(buf + n, len - n, ",\"%s\":%d", PARAMS[i].key, p->value[i]);
+        int n = snprintf(buf, len, "{\"v\":4,\"sty\":\"%s\",\"pat\":\"%s\"", kStyles[val(p, "style")].name,
+                         kPatterns[style_pattern(val(p, "style"), val(p, "pattern"))].name);
+        for (int i = 0; i < N_PARAMS; i++)
+            if (strcmp(PARAMS[i].key, "style") && strcmp(PARAMS[i].key, "pattern"))
+                n += snprintf(buf + n, len - n, ",\"%s\":%d", PARAMS[i].key, p->value[i]);
         n += snprintf(buf + n, len - n, "}");
         return n;
     }

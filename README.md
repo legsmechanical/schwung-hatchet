@@ -17,22 +17,20 @@ does.
   tempo when nothing is running.
 - **Off** — notes pass straight through, and HATCHET gets its own settings back.
 
-**Styles** — Natural, Literal, Punk, Hardcore, Pop-Punk, Angular, Atmospheric, New Wave, Skank,
-Nervous, Goth, Ethereal, Jangle, Garage, Loud-Quiet, NWOBHM, Doom, Speed Metal, Stax, Motown,
-Chicken Scratch, Hard Rock, Arena, Shred-lite, Custom. A style writes PLAYER's settings (visible
-and editable on its pages) and sets the feel HATCHET plays with — strum speed, roll, ring,
-vibrato, neck position — as overrides. Those are HATCHET's to show and edit: its knobs show what
-it is playing, and turning one there makes it yours. Mode Off hands them all back.
+**Styles** — Natural, Literal; punk: Punk, Hardcore, Pop-Punk; post-punk: Angular, Atmospheric,
+Motorik; new wave: New Wave, Skank, Nervous; goth: Goth, Ethereal; indie: Jangle, Garage,
+Loud-Quiet, Shoegaze; metal: NWOBHM, Doom, Speed Metal, Thrash; soul: Stax, Motown, Chicken
+Scratch, Funk; hard rock: Hard Rock, Arena, Glam; Shred-lite, Custom. A style writes PLAYER's
+settings (visible and editable on its pages) and sets the feel HATCHET plays with — strum speed,
+roll, ring, vibrato, neck position — as overrides. Those are HATCHET's to show and edit: its knobs
+show what it is playing, and turning one there makes it yours. Mode Off hands them all back.
 
-**Patterns** belong to a style and are named for their rhythm; Pattern lists only the current
-style's, and choosing a style picks its first. Punk: 8th Downstrokes, Off-beat Stabs · Hardcore:
-16th Downpicking · Pop-Punk: 16th Down-Up · Angular: Scratch & Stab, Choked 8ths · Atmospheric:
-High Ostinato · New Wave: Muted 8ths · Skank: Off-beat Skank · Nervous: 16th Scratch · Goth: 16th
-Drive, Sparse Stabs · Ethereal: Arpeggio · Jangle: Jangle Arpeggio, Picked Arpeggio · Garage: Dyad
-8ths · Loud-Quiet: Quiet Verse, Loud Chorus · NWOBHM: Gallop, Chug & Accents · Doom: Slow Riff ·
-Speed Metal: 8th Downpicking · Arena: Ring Out · Stax: Stabs on 2 & 4, Picked Figure · Motown: 16th
-Stabs · Chicken Scratch: Scratch · Hard Rock: Riff with Rests, Ring Out, Shuffle · Natural (and any
-style without its own): Downstrums, Down-Up 8ths, Bass-Strum.
+**Patterns** — 248, in a library per style (`tools/patterns.py` writes `src/dsp/patterns.h`).
+Each style has 3–4 grooves, numbered, and variations of each, lettered: **A** the main figure,
+**B** busier, **C** sparser, **D** a break. Pattern shows code and name ("1A Gallop", "1B
+Gallop", "2A Chug & Accents") and lists only the current style's; choosing a style picks its 1A.
+Literal, Shred-lite and Custom play Natural's (Downstrums, Down-Up 8ths, Bass-Strum). Saved sets
+keep style and pattern by name, so adding patterns never changes what one plays.
 
 **Pages**
 - *Main:* Mode · Style · Pattern · Section (Verse palm-mutes, Chorus opens) · Intensity (below 50

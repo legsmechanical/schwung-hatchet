@@ -1,0 +1,115 @@
+"""On-device check of HATCHET (+ HATCHET PLAYER) in a real chain, through the
+schwung test bus. Loads into SLOT 0 and empties it again afterwards — run it
+only when slot 0 is empty (it refuses otherwise).
+
+    ssh ableton@move.local 'SCHWUNG_TEST_PORT=47779 nohup setsid \\
+        /data/UserData/schwung/bin/schwung-testd > /data/UserData/testd.log 2>&1 < /dev/null &'
+    ssh -f -N -L 47779:127.0.0.1:47779 ableton@move.local
+    SCHWUNG_TEST_PORT=47779 PYTHONPATH=<schwung>/tools/pytest-schwung/src python3 tests/device_check.py
+
+Notes reach the synth on CABLE 2, channel 1 (a cable-0 pad injection is
+broadcast to audio FX only and never reaches a synth — see schwung's
+tests/e2e/test_voice_contract.py). Slot 0 must receive on channel 1.
+"""
+import re, subprocess, sys, time
+from schwung_bus.client import SchwungBus
+
+fails = 0
+def check(ok, what):
+    global fails
+    print(("ok    " if ok else "FAIL  ") + what)
+    if not ok: fails += 1
+
+def rd(bus, key, tries=8):
+    """A param read has three answers; an error is 'no information', not ''."""
+    for _ in range(tries):
+        try: return bus.get_param(key, overtake=False).strip()
+        except Exception: bus.wait_frame(4)
+    return None
+
+def put(bus, key, val):
+    for _ in range(5):
+        try: bus.set_param(key, val, overtake=False); return
+        except Exception: bus.wait_frame(4)
+    raise RuntimeError("could not set " + key)
+
+def note(bus, n, on, vel=100):
+    bus.inject_midi(bytes([0x29, 0x90, n, vel]) if on else bytes([0x28, 0x80, n, 0]))
+    bus.wait_frame(3)
+
+def slot0_synth_us(seconds):
+    """Peak per-block render time of slot 0's synth, from [spi_timing] lines
+    logged while we waited (one line every 5 s)."""
+    t0 = time.time(); time.sleep(seconds)
+    log = subprocess.run(["ssh", "-o", "BatchMode=yes", "ableton@move.local",
+                          "tail -n 4000 /data/UserData/schwung/debug.log | grep 'Slot synth max' | tail -n 3"],
+                         capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
+    vals = [int(m) for m in re.findall(r"Slot synth max\(us\): s0=(\d+)", log)]
+    return vals
+
+with SchwungBus() as bus:
+    if rd(bus, "synth_module") not in ("", None) or rd(bus, "midi_fx_count") not in ("0", None):
+        print("slot 0 is not empty — refusing to touch it"); sys.exit(2)
+    if rd(bus, "slot:receive_channel") != "1":
+        print("slot 0 does not receive on channel 1"); sys.exit(2)
+    try:
+        # ---- HATCHET alone ----
+        put(bus, "synth:module", "hatchet")
+        hier = None
+        for _ in range(60):
+            bus.wait_frame(5)
+            hier = rd(bus, "synth:ui_hierarchy", tries=1)
+            if hier and "HATCHET" in hier: break
+        check(bool(hier and "HATCHET" in hier), "HATCHET loads into a stock slot and serves its pages")
+        check(rd(bus, "synth_module") == "hatchet", "the slot reports hatchet as its synth")
+        # chain_params is larger than one test-bus line (4 KiB): fetch it through a device-side file
+        bus.dump_param_to_file("synth:chain_params", "/tmp/hatchet_cp.json", overtake=False)
+        cp = subprocess.run(["ssh", "-o", "BatchMode=yes", "ableton@move.local", "cat /tmp/hatchet_cp.json; rm -f /tmp/hatchet_cp.json"],
+                            capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
+        check(cp.count('"key"') >= 40, "it serves its typed parameter table (%d params)" % cp.count('"key"'))
+        put(bus, "synth:style", "Punk"); bus.wait_frame(10)
+        check(rd(bus, "synth:style") == "2" and rd(bus, "synth:voicing") == "2", "choosing Punk writes its hand settings, read back from the device")
+        put(bus, "synth:style", "Natural"); put(bus, "synth:ring", "100"); bus.wait_frame(10)
+
+        for n in (40, 47, 52, 56, 59, 64): note(bus, n, True, 110)
+        bus.wait_frame(30)
+        check(rd(bus, "synth:polyphony") == "6", "an E chord on cable 2 sounds six strings")
+        us = slot0_synth_us(11)
+        print("      slot 0 synth peak per block, chord ringing: %s us" % us)
+        check(bool(us) and max(us) < 1200, "six ringing strings stay well inside the block budget on the device")
+        for n in (40, 47, 52, 56, 59, 64): note(bus, n, False)
+        bus.wait_frame(30)
+        check(rd(bus, "synth:polyphony") == "0", "letting go frees the strings")
+
+        # ---- HATCHET PLAYER in front ----
+        put(bus, "synth:ring", "0")
+        put(bus, "midi_fx1:module", "hatchet-player")
+        ok = False
+        for _ in range(60):
+            bus.wait_frame(5)
+            if rd(bus, "midi_fx_count", tries=1) == "1": ok = True; break
+        check(ok, "HATCHET PLAYER loads as the slot's MIDI effect")
+        # Wire Choke stops the strings after every hit (D-D-...), so the rhythm is
+        # visible as polyphony going 3, 0, 3, 0 — a pattern that lets chords ring
+        # into the next hit never shows 0.
+        put(bus, "midi_fx1:pattern", "Wire Choke"); bus.wait_frame(10)
+        check(rd(bus, "midi_fx1:pattern") == "6", "its pattern can be chosen and read back")
+        for n in (52, 56, 59): note(bus, n, True)
+        seen = set()
+        for _ in range(40):                       # ~1.2 s of the pattern running
+            bus.wait_frame(10)
+            p = rd(bus, "synth:polyphony", tries=1)
+            if p is not None: seen.add(p)
+        check("3" in seen and "0" in seen, "the player strikes and lets go in rhythm (polyphony seen: %s)" % sorted(seen))
+        check(rd(bus, "synth:style") == "5", "the player switched HATCHET to its style, Angular, through the protocol (CC 20)")
+        for n in (52, 56, 59): note(bus, n, False)
+        bus.wait_frame(40)
+        check(rd(bus, "synth:polyphony") == "0", "letting go of the chord stops the player and HATCHET")
+    finally:
+        put(bus, "midi_fx1:module", "")
+        put(bus, "synth:module", "")
+        bus.wait_frame(30)
+        check(rd(bus, "synth_module") in ("", None) and rd(bus, "midi_fx_count") in ("0", None), "slot 0 is empty again")
+
+print("\n%d FAILED" % fails if fails else "\nall passed")
+sys.exit(1 if fails else 0)

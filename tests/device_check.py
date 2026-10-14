@@ -92,8 +92,8 @@ with SchwungBus() as bus:
         # visible as polyphony going 3, 0, 3, 0 — a pattern that lets chords ring
         # into the next hit never shows 0.
         put(bus, "midi_fx1:mode", "Pattern"); put(bus, "midi_fx1:pattern", "Wire Choke"); bus.wait_frame(10)
-        check(rd(bus, "midi_fx1:pattern") == "6", "its pattern can be chosen and read back")
-        check(rd(bus, "midi_fx1:style") == "5", "Set Style: the pattern chose its style, Angular, in the player")
+        check(rd(bus, "midi_fx1:pattern") == "2A Choked 8ths", "an old pattern name chooses its style's pattern, read back by name")
+        check(rd(bus, "midi_fx1:style") == "5", "... and its style, Angular, in the player")
         for n in (52, 56, 59): note(bus, n, True)
         seen = set()
         for _ in range(40):                       # ~1.2 s of the pattern running

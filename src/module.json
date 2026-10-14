@@ -110,39 +110,6 @@
         "unit": "dB"
       },
       {
-        "key": "style",
-        "name": "Style",
-        "type": "enum",
-        "options": [
-          "Natural",
-          "Literal",
-          "Punk",
-          "Hardcore",
-          "Pop-Punk",
-          "Angular",
-          "Atmospheric",
-          "New Wave",
-          "Skank",
-          "Nervous",
-          "Goth",
-          "Ethereal",
-          "Jangle",
-          "Garage",
-          "Loud-Quiet",
-          "NWOBHM",
-          "Doom",
-          "Speed Metal",
-          "Stax",
-          "Motown",
-          "Chicken Scratch",
-          "Hard Rock",
-          "Arena",
-          "Shred-lite",
-          "Custom"
-        ],
-        "default": "Natural"
-      },
-      {
         "key": "ring",
         "name": "Ring",
         "type": "int",
@@ -157,9 +124,7 @@
         "type": "enum",
         "options": [
           "Alternate",
-          "Down Only",
-          "Beat 8ths",
-          "Beat 16ths"
+          "Down Only"
         ],
         "default": "Alternate"
       },
@@ -213,52 +178,6 @@
         "unit": "ms"
       },
       {
-        "key": "voicing",
-        "name": "Low Voicing",
-        "type": "enum",
-        "options": [
-          "As Played",
-          "Power 5",
-          "Power 8",
-          "Octave",
-          "3rds",
-          "6ths"
-        ],
-        "default": "As Played"
-      },
-      {
-        "key": "voicing_hi",
-        "name": "High Voicing",
-        "type": "enum",
-        "options": [
-          "As Played",
-          "Power 5",
-          "Power 8",
-          "Octave",
-          "3rds",
-          "6ths"
-        ],
-        "default": "As Played"
-      },
-      {
-        "key": "voice_split",
-        "name": "Voice Split",
-        "type": "int",
-        "min": 0,
-        "max": 127,
-        "default": 60
-      },
-      {
-        "key": "lift",
-        "name": "Lift Chords",
-        "type": "enum",
-        "options": [
-          "Off",
-          "On"
-        ],
-        "default": "Off"
-      },
-      {
         "key": "drones",
         "name": "Drones",
         "type": "enum",
@@ -284,35 +203,8 @@
         "type": "int",
         "min": 0,
         "max": 100,
-        "default": 70,
+        "default": 60,
         "unit": "%"
-      },
-      {
-        "key": "mute_rule",
-        "name": "Mute Rule",
-        "type": "enum",
-        "options": [
-          "None",
-          "Soft Muted",
-          "Low Muted"
-        ],
-        "default": "None"
-      },
-      {
-        "key": "accent",
-        "name": "Accent Vel",
-        "type": "int",
-        "min": 1,
-        "max": 127,
-        "default": 100
-      },
-      {
-        "key": "split",
-        "name": "Mute Below",
-        "type": "int",
-        "min": 0,
-        "max": 127,
-        "default": 52
       },
       {
         "key": "dead",
@@ -325,24 +217,6 @@
         "default": "Off"
       },
       {
-        "key": "ghost",
-        "name": "Ghosts",
-        "type": "enum",
-        "options": [
-          "Off",
-          "On"
-        ],
-        "default": "Off"
-      },
-      {
-        "key": "ghost_vel",
-        "name": "Ghost Vel",
-        "type": "int",
-        "min": 1,
-        "max": 127,
-        "default": 55
-      },
-      {
         "key": "choke",
         "name": "Choke",
         "type": "int",
@@ -350,17 +224,6 @@
         "max": 250,
         "default": 0,
         "unit": "ms"
-      },
-      {
-        "key": "choke_on",
-        "name": "Choke On",
-        "type": "enum",
-        "options": [
-          "All",
-          "Chords",
-          "Upstrokes"
-        ],
-        "default": "All"
       },
       {
         "key": "legato",
@@ -420,41 +283,6 @@
         "unit": "ms"
       },
       {
-        "key": "key",
-        "name": "Key",
-        "type": "enum",
-        "options": [
-          "Off",
-          "C",
-          "C#",
-          "D",
-          "D#",
-          "E",
-          "F",
-          "F#",
-          "G",
-          "G#",
-          "A",
-          "A#",
-          "B"
-        ],
-        "default": "Off"
-      },
-      {
-        "key": "scale",
-        "name": "Scale",
-        "type": "enum",
-        "options": [
-          "Major",
-          "Minor",
-          "Dorian",
-          "Mixolydian",
-          "Phrygian",
-          "Harm Minor"
-        ],
-        "default": "Major"
-      },
-      {
         "key": "pw_range",
         "name": "Bend Range",
         "type": "int",
@@ -490,31 +318,27 @@
       "root": {
         "label": "HATCHET",
         "knobs": [
-          "style",
           "pickup",
           "tone",
           "bright",
           "loose",
           "pickpos",
           "sustain",
+          "strike",
           "gain"
         ],
         "params": [
-          "style",
           "pickup",
           "tone",
           "bright",
           "loose",
           "pickpos",
           "sustain",
+          "strike",
           "gain",
           {
             "level": "strum",
             "label": "Strum"
-          },
-          {
-            "level": "voicing",
-            "label": "Voicing"
           },
           {
             "level": "mute",
@@ -542,7 +366,8 @@
           "strum_spd",
           "strum_rng",
           "up_rng",
-          "roll"
+          "roll",
+          "drones"
         ],
         "params": [
           "stroke",
@@ -550,28 +375,8 @@
           "strum_spd",
           "strum_rng",
           "up_rng",
-          "roll"
-        ]
-      },
-      "voicing": {
-        "name": "Voicing",
-        "knobs": [
-          "voicing",
-          "voicing_hi",
-          "voice_split",
-          "lift",
-          "drones",
-          "key",
-          "scale"
-        ],
-        "params": [
-          "voicing",
-          "voicing_hi",
-          "voice_split",
-          "lift",
-          "drones",
-          "key",
-          "scale"
+          "roll",
+          "drones"
         ]
       },
       "mute": {
@@ -579,22 +384,14 @@
         "knobs": [
           "mute",
           "mute_dep",
-          "mute_rule",
-          "accent",
-          "split",
           "dead",
-          "ghost",
-          "ghost_vel"
+          "choke"
         ],
         "params": [
           "mute",
           "mute_dep",
-          "mute_rule",
-          "accent",
-          "split",
           "dead",
-          "ghost",
-          "ghost_vel"
+          "choke"
         ]
       },
       "hand": {
@@ -605,9 +402,7 @@
           "position",
           "vib",
           "vib_rate",
-          "vib_dly",
-          "choke",
-          "choke_on"
+          "vib_dly"
         ],
         "params": [
           "legato",
@@ -615,9 +410,7 @@
           "position",
           "vib",
           "vib_rate",
-          "vib_dly",
-          "choke",
-          "choke_on"
+          "vib_dly"
         ]
       },
       "pick": {

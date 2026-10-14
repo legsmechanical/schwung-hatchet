@@ -11,6 +11,12 @@ weak coupling between strings. Changes from upstream are marked in the source.
 
 Each of the six voices is one string, tuned E A D G B e, and plays only what that string can.
 
+HATCHET is the guitar and the mechanics of the hands: strums, palm mute, dead notes, choke,
+hammer-ons and slides, hand position, vibrato, drones. Genre styles — what a punk or metal or soul
+guitarist does with what you play — live in its companion MIDI effect,
+[HATCHET PLAYER](../schwung-hatchet-player), which plays HATCHET through the control protocol in
+`docs/STYLES.md`.
+
 ```sh
 scripts/gen_dsp.sh     # Faust -> src/dsp/generated/ (workstation: brew install faust)
 scripts/test.sh        # native audio tests, no device

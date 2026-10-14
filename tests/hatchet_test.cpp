@@ -140,100 +140,31 @@ int main() {
       check(ed > e0 - 12, "dead notes: the first 15 ms (the click) is still there");
       check(lc < l0 - 20, "choke: the note is let go after 60 ms with the key still held"); }
 
-    /* ---- styles ---- */
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Punk"); render_ms(20);
-      check(val(h, "stroke") == 1 && val(h, "voicing") == 2 && val(h, "mute_rule") == 1, "Punk sets its hand settings");
-      midi(0x90, 40, 120); render_ms(60);
-      int notes = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 40 || h->s[s].note == 47 || h->s[s].note == 52) notes++;
-      check(notes == 3, "Punk: one low note is fretted as a power chord (root, 5th, octave)");
-      check(h->s[0].rule_mute == 0, "Punk: a hard hit is open");
-      midi(0x80, 40, 0); render_ms(30); check(held_count(h) == 0, "letting go of the played note lets go of the whole power chord");
-      midi(0x90, 40, 70); render_ms(60); check(h->s[0].rule_mute > 0.5f, "Punk: a soft hit is palm-muted");
-      midi(0x80, 40, 0); render_ms(30);
-      midi(0x90, 45, 120); render_ms(300); midi(0x80, 45, 0); render_ms(100); midi(0x90, 45, 120); render_ms(5);
-      check(h->s[1].ev_up == 0 && h->next_up == 0, "Punk: downstrokes only"); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Punk"); api->set_param(inst, "strum_spd", "20");
-      api->set_param(inst, "style", "Custom"); check(val(h, "strum_spd") == 20 && val(h, "voicing") == 2, "Custom keeps whatever the hands are set to");
-      api->set_param(inst, "style", "Natural"); check(val(h, "strum_spd") == 50 && val(h, "voicing") == 0, "choosing a style resets what the last one set");
-      api->set_param(inst, "style", "Punk"); api->set_param(inst, "strum_spd", "30");
-      char st[4096]; api->get_param(inst, "state", st, sizeof st); fresh(); h = (hatchet_t *)inst; api->set_param(inst, "state", st);
-      check(val(h, "style") == 2 && val(h, "strum_spd") == 30, "state: the style AND an edit made after it both come back"); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "NWOBHM"); api->set_param(inst, "loose", "0"); render_ms(20);
-      midi(0x90, 40, 80); render_ms(40); check(h->s[0].rule_mute > 0.5f, "NWOBHM: an unaccented low note is muted (a chug)");
-      midi(0x80, 40, 0); render_ms(50); midi(0x90, 40, 120); render_ms(40); check(h->s[0].rule_mute == 0, "NWOBHM: an accent opens it");
-      midi(0x80, 40, 0); render_ms(50); midi(0x90, 76, 80); render_ms(40);
-      int s76 = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 76) s76 = s;
-      int harm = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 80) harm = s;     /* no key: a major third up */
-      check(s76 >= 0 && h->s[s76].rule_mute == 0 && held_count(h) == 2 && harm >= 0, "NWOBHM: a high note is an open lead note, harmonized a third up");
-      float w0 = *h->s[s76].z_pitchwheel; render_ms(700); float lo = 1, hi = -1;
-      for (int i = 0; i < 60; i++) { render_ms(3); float w = *h->s[s76].z_pitchwheel; lo = fminf(lo, w); hi = fmaxf(hi, w); }
-      check(w0 == 0 && hi - lo > 0.05f, "NWOBHM: a held lead note gets vibrato, after its delay"); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Chicken Scratch"); render_ms(20);
-      midi(0x90, 64, 60); midi(0x90, 67, 60); midi(0x90, 71, 60); render_ms(40);
-      int dead = 0; for (int s = 0; s < 6; s++) if (h->s[s].rule_dead > 0.5f) dead++;
-      check(dead == 3, "Chicken Scratch: a soft strum is dead notes");
-      bool high = true; for (int s = 0; s < 2; s++) if (h->s[s].note >= 0) high = false;
-      check(high, "Chicken Scratch: the chord is played on the top strings"); }
-    { static double beat = 0.0; static host_api_v1_t host; memset(&host, 0, sizeof host); host.sample_rate = 44100;
-      host.get_beat_position = []() -> double { return beat; }; move_plugin_init_v2(&host);
-      fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "stroke", "Beat 16ths"); render_ms(20);
-      int ups[4]; for (int k = 0; k < 4; k++) { beat = 8.0 + k * 0.25; midi(0x90, 64, 100); render_ms(3); ups[k] = h->s[5].ev_active ? h->s[5].ev_up : (int)*h->s[5].z_pick_up; midi(0x80, 64, 0); render_ms(60); }
-      check(!ups[0] && ups[1] && !ups[2] && ups[3], "Beat 16ths: single notes go down-up-down-up on the 16ths");
-      move_plugin_init_v2(NULL); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Ethereal"); render_ms(20);
+    /* ---- strum shape ---- */
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "roll", "60"); render_ms(20);
       for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(3);
       uint64_t t0 = ~0ull, t1 = 0; for (int s = 0; s < 6; s++) { uint64_t t = h->s[s].ev_active ? h->s[s].ev_at : h->s[s].onset; t0 = t < t0 ? t : t0; t1 = t > t1 ? t : t1; }
-      printf("      (Ethereal roll across six strings: %.0f ms)\n", (t1 - t0) / 44.1);
+      printf("      (Roll 60 ms across six strings: %.0f ms)\n", (t1 - t0) / 44.1);
       check((t1 - t0) / 44.1 > 200, "Roll: a slow arpeggiated strum"); }
     { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "up_rng", "High 3"); render_ms(20);
       for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(200);
       uint64_t low_onset = h->s[0].onset, high_onset = h->s[5].onset;
       for (int i = 0; i < 6; i++) midi(0x90, E[i], 100); render_ms(200);
       check(h->next_up == 0 && h->s[0].onset == low_onset && h->s[5].onset != high_onset, "Up Range High 3: an upstroke re-picks only the top strings"); }
-    { bool all_ok = true; for (int i = 0; i < HATCHET_STYLES; i++) {
-          fresh(); api->set_param(inst, "style", kStyles[i].name); render_ms(20);
-          for (int k = 0; k < 4; k++) midi(0x90, E[k + 1], 100); size_t m0 = pcm.size(); render_ms(500);
-          if (!(i == HATCHET_STYLES - 1 || val((hatchet_t *)inst, "style") == i) || rms(m0) < 1e-3) { all_ok = false; printf("      style %s failed\n", kStyles[i].name); } }
-      check(all_ok, "every style can be chosen by name and plays a chord audibly"); }
-
-    /* ---- voicings ---- */
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "style", "Punk"); render_ms(20);
-      midi(0x90, 45, 120); midi(0x90, 52, 120); midi(0x90, 57, 120); midi(0x90, 61, 120); render_ms(60);
-      check(held_count(h) == 4, "Punk: a CHORD is played as the chord — voicing turns only a lone note into a power chord"); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "key", "C"); api->set_param(inst, "voicing_hi", "6ths"); render_ms(20);
-      midi(0x90, 64, 100); render_ms(60);
-      int ok = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 55 && h->s[s].derived_of == 64) ok = 1;
-      check(ok, "6ths in C major: E4 is played with the G a sixth below (a Cropper double-stop)");
-      midi(0x80, 64, 0); render_ms(30); midi(0x90, 69, 100); render_ms(60);
-      ok = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 60) ok = 1;
-      check(ok, "6ths in C major: A4 gets C4 below (a major sixth)"); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "key", "A"); api->set_param(inst, "scale", "Minor"); api->set_param(inst, "voicing_hi", "3rds"); render_ms(20);
-      midi(0x90, 69, 100); render_ms(150);
-      int sA = -1, sC = -1; for (int s = 0; s < 6; s++) { if (h->s[s].note == 69) sA = s; if (h->s[s].note == 72) sC = s; }
-      check(sA >= 0 && sC >= 0, "3rds in A minor: A4 is harmonized with C5");
-      uint64_t oA = h->s[sA].onset, oC = h->s[sC].onset;
-      midi(0x90, 71, 100); render_ms(80);
-      check(h->s[sA].note == 71 && h->s[sC].note == 74 && h->s[sA].onset == oA && h->s[sC].onset == oC, "a harmonized line hammers on with its harmony: B4 over D5, nothing re-picked");
-      midi(0x80, 71, 0); render_ms(60);
-      check(h->s[sA].note == 69 && h->s[sC].note == 72, "... and pulls off back, harmony too");
-      midi(0x80, 69, 0); render_ms(60); check(held_count(h) == 0, "letting go releases both"); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "lift", "1"); render_ms(20);
-      midi(0x90, 48, 100); midi(0x90, 52, 100); midi(0x90, 55, 100); render_ms(80);
-      int up = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 60 || h->s[s].note == 64 || h->s[s].note == 67) up++;
-      check(up == 3, "Lift Chords: C major played low is fretted an octave up");
-      midi(0x80, 48, 0); midi(0x80, 52, 0); midi(0x80, 55, 0); render_ms(40); check(held_count(h) == 0, "Lift Chords: letting go of what was played releases what sounded"); }
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "stroke", "Down Only"); render_ms(20);
+      midi(0x90, 45, 120); render_ms(300); midi(0x80, 45, 0); render_ms(100); midi(0x90, 45, 120); render_ms(5);
+      check(h->s[1].ev_up == 0 && h->next_up == 0, "Stroke Down Only: downstrokes only"); }
     { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "drones", "1"); render_ms(20);
       midi(0x90, 52, 100); midi(0x90, 56, 100); midi(0x90, 59, 100); render_ms(80);
       int lowE = h->s[0].note == 40, highE = h->s[5].note == 64;
       check(lowE && highE, "Drones: an E major chord rings the open low and high E strings with it");
       int stray = 0; for (int s = 0; s < 6; s++) { int nn = h->s[s].note; if (nn >= 0 && nn % 12 != 4 && nn % 12 != 8 && nn % 12 != 11) stray = 1; }
       check(!stray, "Drones: nothing but the chord's own notes");
-      midi(0x80, 52, 0); midi(0x80, 56, 0); midi(0x80, 59, 0); render_ms(40); check(held_count(h) == 0, "Drones stop with the chord"); }
+      midi(0x80, 52, 0); midi(0x80, 56, 0); render_ms(40); check(h->s[0].note == 40, "Drones ring on while any chord note is held");
+      midi(0x80, 59, 0); render_ms(40); check(held_count(h) == 0, "Drones stop with the chord"); }
 
     /* ---- control protocol ---- */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
-      midi(0xB0, 20, 2); check(val(h, "style") == 2, "CC 20 chooses a style (2 = Punk)");
-      midi(0xB0, 20, 0);
       midi(0xB0, 21, 100); midi(0x90, 57, 100); render_ms(5); int s57 = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 57) s57 = s;
       check(s57 >= 0 && (h->s[s57].ev_active ? h->s[s57].ev_up : (int)*h->s[s57].z_pick_up) == 1, "CC 21: the next stroke is an upstroke");
       midi(0x80, 57, 0); render_ms(30); midi(0x90, 57, 100); render_ms(5); for (int s = 0; s < 6; s++) if (h->s[s].note == 57) s57 = s;
@@ -247,25 +178,84 @@ int main() {
       check(sl >= 0 && h->s[sl].note == 71 && h->s[sl].onset == on0, "CC 28: the next note is fretted on the sounding string, not picked");
       midi(0x80, 71, 0); midi(0x80, 69, 0); render_ms(300); api->set_param(inst, "legato", "1");
       midi(0xB0, 31, 127); midi(0x90, 64, 100); render_ms(20); int s64 = h->last_string;
-      check(s64 >= 0 && h->s[s64].rule_dead == 1.0f, "CC 31: the next pick is a dead note");
+      check(s64 >= 0 && h->s[s64].note_dead == 1.0f, "CC 31: the note after it is a dead note");
+      midi(0x80, 64, 0); render_ms(300); midi(0x90, 64, 100); render_ms(20);
+      check(h->s[h->last_string].note_dead == 0.0f, "... and the one after that is not");
       midi(0x80, 64, 0); render_ms(300);
       midi(0xB0, 24, 30); midi(0x90, 64, 100); render_ms(30); int s2 = h->last_string; render_ms(60);
       check(*h->s[s2].z_gate == 0.0f, "CC 24: the next note is choked (60 ms) with the key held");
       midi(0x80, 64, 0); render_ms(30);
-      midi(0xB0, 22, 64); check(val(h, "mute") == 1 && fabsf(val(h, "mute_dep") - 50.4f) < 0.5f, "CC 22: palm mute on, at half depth");
-      midi(0xB0, 22, 0); check(val(h, "mute") == 0, "CC 22 at 0: palm mute off");
-      midi(0x90, 60, 100); midi(0x90, 64, 100); render_ms(60); int last = h->last_string, other = -1;
+      midi(0x90, 60, 100); midi(0x90, 64, 100); midi(0x90, 67, 100); render_ms(60); int last = h->last_string, other = -1;
       for (int s = 0; s < 6; s++) if (h->s[s].note >= 0 && s != last) other = s;
       midi(0xB0, 30, 127); render_ms(10);
-      check(*h->s[last].z_pitchwheel > 0.9f && fabsf(*h->s[other].z_pitchwheel) < 1e-6f, "CC 30 bends only the last-picked string");
+      check(*h->s[last].z_pitchwheel > 0.9f && fabsf(*h->s[other].z_pitchwheel) < 1e-6f, "CC 30 bends only the last-picked string of a chord");
       midi(0xB0, 30, 64); }
+    { /* CC 102 is per note: a muted chug and an open accent in the same instant */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "strum", "0"); api->set_param(inst, "legato", "0"); render_ms(20);
+      midi(0xB0, 102, 80); midi(0x90, 40, 100); midi(0xB0, 102, 0); midi(0x90, 64, 120); render_ms(20);
+      check(fabsf(h->s[0].note_mute - 80 / 127.0f) < 1e-3f && h->s[5].note_mute == 0.0f, "CC 102: each note-on takes the mute sent before it");
+      check(fabsf(*h->s[0].z_mute - 80 / 127.0f) < 1e-3f && *h->s[5].z_mute == 0.0f, "... and the strings are muted that way");
+      midi(0x80, 40, 0); midi(0x80, 64, 0); render_ms(30); midi(0x90, 40, 100); render_ms(20);
+      check(h->s[0].note_mute == 0.0f, "CC 102 is spent after its block: the next note is open");
+      midi(0x80, 40, 0); render_ms(30);
+      midi(0x90, 45, 100); midi(0xB0, 102, 90); render_ms(20); midi(0x90, 47, 100); render_ms(20);
+      int s47 = -1; for (int s = 0; s < 6; s++) if (h->s[s].note == 47) s47 = s;
+      check(s47 >= 0 && h->s[s47].note_mute > 0.6f, "a CC 102 sent AFTER the last note-on of a block waits for the next note");
+      for (int n : {45, 47}) midi(0x80, n, 0); render_ms(30);
+      api->set_param(inst, "mute", "1"); api->set_param(inst, "mute_dep", "50"); midi(0xB0, 102, 100); midi(0x90, 52, 100); render_ms(20);
+      check(fabsf(*h->s[h->last_string].z_mute - 100 / 127.0f) < 1e-3f, "Palm Mute on and a deeper per-note mute: the heavier wins"); }
+    { /* CC 103: a harmonized line hammers on, harmony and all, and pulls off back */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      midi(0x90, 69, 100); midi(0x90, 72, 100); render_ms(150);
+      int sA = -1, sC = -1; for (int s = 0; s < 6; s++) { if (h->s[s].note == 69) sA = s; if (h->s[s].note == 72) sC = s; }
+      uint64_t oA = h->s[sA].onset, oC = h->s[sC].onset;
+      midi(0xB0, 103, 69); midi(0x90, 71, 100); midi(0xB0, 103, 72); midi(0x90, 74, 100); render_ms(80);
+      check(sA >= 0 && sC >= 0 && h->s[sA].note == 71 && h->s[sC].note == 74 && h->s[sA].onset == oA && h->s[sC].onset == oC,
+            "CC 103: B4 over D5 is fretted from A4 over C5, nothing re-picked");
+      check(*h->s[sA].z_glide_ms < 1.0f, "... a two-fret step is a hammer, not a slide");
+      midi(0x80, 71, 0); midi(0x80, 74, 0); render_ms(60);
+      check(h->s[sA].note == 69 && h->s[sC].note == 72, "... and letting go pulls off back, harmony too");
+      midi(0xB0, 103, 69); midi(0x90, 71, 100); midi(0xB0, 103, 72); midi(0x90, 74, 100); midi(0x80, 69, 0); midi(0x80, 72, 0); render_ms(40);
+      check(h->s[sA].note == 71 && h->s[sC].note == 74 && h->s[sA].onset == oA, "CC 103 with the old notes let go in the same instant: still a hammer-on");
+      midi(0x80, 71, 0); midi(0x80, 74, 0); render_ms(60); check(held_count(h) == 0, "... and letting go of the new ones ends it");
+      midi(0x90, 69, 100); midi(0x90, 72, 100); render_ms(150);
+      midi(0xB0, 103, 50); midi(0x90, 52, 100); render_ms(40);
+      int picked = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 52) picked = 1;
+      check(picked, "CC 103 naming a note that is not sounding: the note is simply picked");
+      midi(0x80, 52, 0); midi(0x80, 69, 0); midi(0x80, 72, 0); render_ms(60); check(held_count(h) == 0, "letting go releases everything"); }
+    { /* feel overrides: change what HATCHET does, never what it saves */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      midi(0xB0, 107, 127); midi(0xB0, 106, 64); midi(0xB0, 22, 64);
+      char b2[64]; api->get_param(inst, "ring", b2, sizeof b2);
+      check(val(h, "ring") > 99 && atoi(b2) == 0, "CC 107 overrides Ring; the saved Ring still reads 0");
+      check(fabsf(val(h, "roll") - 75.6f) < 0.5f && on(h, "mute") && fabsf(val(h, "mute_dep") - 50.4f) < 0.5f, "CC 106 Roll and CC 22 Palm Mute are overrides too");
+      check(*h->s[0].zones.find("Ring") > 99, "... and the string model gets the override");
+      char st[4096]; api->get_param(inst, "state", st, sizeof st);
+      check(strstr(st, "\"ring\":0.0") != NULL && strstr(st, "\"mute\":0.0") != NULL, "an override is not saved");
+      api->set_param(inst, "ring", "30"); check(fabsf(val(h, "ring") - 30) < 0.01f, "turning Ring yourself takes it back from the override");
+      check(fabsf(val(h, "roll") - 75.6f) < 0.5f, "... the other overrides stay");
+      midi(0xB0, 119, 0); check(val(h, "roll") == 0 && !on(h, "mute"), "CC 119 clears every override"); }
+    { /* vibrato: on a held lead note or a held double-stop, never a chord */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "vib", "40"); api->set_param(inst, "vib_dly", "100"); render_ms(20);
+      auto wobble = [&](int s) { float lo = 1, hi = -1; for (int i = 0; i < 60; i++) { render_ms(3); float w = *h->s[s].z_pitchwheel; lo = fminf(lo, w); hi = fmaxf(hi, w); } return hi - lo; };
+      midi(0x90, 69, 100); midi(0x90, 72, 100); render_ms(500);
+      int sA = -1, sC = -1; for (int s = 0; s < 6; s++) { if (h->s[s].note == 69) sA = s; if (h->s[s].note == 72) sC = s; }
+      check(wobble(sA) > 0.05f && wobble(sC) > 0.05f, "Vibrato: both notes of a held double-stop waver");
+      midi(0x90, 76, 100); render_ms(500);
+      check(wobble(sA) < 1e-6f, "Vibrato: three held notes are a chord, and stay still"); }
+    { /* bends: the pitch wheel bends a double-stop together, and only the last string of a chord */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      midi(0x90, 69, 100); midi(0x90, 72, 100); render_ms(100); midi(0xE0, 0, 0x60); render_ms(10);
+      int bent = 0; for (int s = 0; s < 6; s++) if (*h->s[s].z_pitchwheel > 0.4f) bent++;
+      check(bent == 2, "the pitch wheel bends both strings of a double-stop");
+      midi(0xE0, 0, 0x40); }
 
     /* ---- bends and slides ---- */
     { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "ring", "100"); render_ms(20);
       for (int n : {43, 47, 50, 55, 59, 67}) midi(0x90, n, 100); render_ms(200);
       int last = h->last_string; midi(0xE0, 0, 0x60); render_ms(20);
       bool only = *h->s[last].z_pitchwheel > 0.4f; for (int s = 0; s < 6; s++) if (s != last && fabsf(*h->s[s].z_pitchwheel) > 1e-6f) only = false;
-      check(only, "the pitch wheel bends the string picked last; the rest of the chord rings on at pitch");
+      check(only, "the pitch wheel bends the string picked last of a chord; the rest rings on at pitch");
       api->set_param(inst, "bend_to", "All Strings"); render_ms(20);
       bool all = true; for (int s = 0; s < 6; s++) if (*h->s[s].z_pitchwheel < 0.4f) all = false;
       check(all, "Bend: All Strings bends every string, keyboard-style");

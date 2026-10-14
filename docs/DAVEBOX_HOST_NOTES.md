@@ -1,6 +1,6 @@
 # HATCHET on the dAVEBOx host — what the modules need
 
-For the session working on the dAVEBOx host (dbx-host). Written 2026-10-14 from the HATCHET side.
+For the session working on the dAVEBOx host (dbx-host). Written 2026-10-14 from the HATCHET side; updated the same day for the HATCHET/PLAYER split.
 
 **The modules.** HATCHET (`schwung-hatchet`, a `sound_generator`: a six-string physically modeled
 guitar) and HATCHET PLAYER (`schwung-hatchet-player`, a `midi_fx`: hold a chord, it plays a genre
@@ -46,15 +46,20 @@ What the modules read:
 - **Transport.** PLAYER (and HATCHET's beat-following strokes) read `get_beat_position` from the
   host API they are given (+112 in `host_api_v1_t`, < 0 = no transport). dbx-host fills it from
   its transport (internal sequencer source); please keep it filled for MIDI FX in either position.
-- **Modulation.** PLAYER will push HATCHET settings as overlays with `mod_emit_value(ctx,
-  source_id, "synth", <param key>, …)`. Both hosts hand MIDI FX `subplugin_host_api` with these
-  callbacks (checked in code: `chain_fx_load.c`). Please keep that true for the new positions.
-- **Control CCs 20–31.** PLAYER drives HATCHET with CCs 20–31 on the track's MIDI channel (style,
-  stroke, palm mute, choke, strings, legato, vibrato, bend, ghost). These must reach the synth
-  unfiltered, and dAVEBOx shouldn't repurpose 20–31 on that path. Full map: HATCHET
-  `docs/STYLES.md`, "Control protocol".
+- **Settings.** PLAYER sets HATCHET's feel through protocol CCs (overrides HATCHET holds itself),
+  not through modulation overlays, so nothing more is needed from the host for that.
+- **Shape mode timing.** In Shape mode PLAYER holds incoming notes until its next `tick` and sends
+  them from there, so it hears a whole chord before deciding how to voice it. That assumes `tick`
+  output reaches the synth before that block renders (true in stock Schwung).
+- **Control CCs.** PLAYER drives HATCHET with CCs on the track's MIDI channel: 21–31 and 102–119
+  (stroke, choke, strings, legato, per-note mute and ghost, legato-from, and feel overrides). These
+  must reach the synth unfiltered, and dAVEBOx shouldn't repurpose them on that path. Full map:
+  HATCHET `docs/STYLES.md`, "Control protocol". (CC 20 is no longer used: styles live in PLAYER.)
 - **Throughput.** PLAYER sends at most 16 messages per block (the MIDI FX limit), typically up to
-  6 note-offs, 4 CCs and 6 note-ons on a strum.
+  6 note-offs, 4 CCs and 6 note-ons on a strum; the rest wait for the next block.
+- **Key and tempo.** PLAYER's Key and Tempo default to Host. Today it reads the key with no answer
+  on dAVEBOx (the stub returns 0) and harmonizes in parallel intervals; it needs nothing more than
+  section 1 to follow dAVEBOx's key. Tempo uses `get_bpm` when no transport runs.
 
 ## 3. Checking it on the device
 

@@ -66,10 +66,9 @@ with SchwungBus() as bus:
         bus.dump_param_to_file("synth:chain_params", "/tmp/hatchet_cp.json", overtake=False)
         cp = subprocess.run(["ssh", "-o", "BatchMode=yes", "ableton@move.local", "cat /tmp/hatchet_cp.json; rm -f /tmp/hatchet_cp.json"],
                             capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
-        check(cp.count('"key"') >= 40, "it serves its typed parameter table (%d params)" % cp.count('"key"'))
-        put(bus, "synth:style", "Punk"); bus.wait_frame(10)
-        check(rd(bus, "synth:style") == "2" and rd(bus, "synth:voicing") == "2", "choosing Punk writes its hand settings, read back from the device")
-        put(bus, "synth:style", "Natural"); put(bus, "synth:ring", "100"); bus.wait_frame(10)
+        check(cp.count('"key"') >= 30, "it serves its typed parameter table (%d params)" % cp.count('"key"'))
+        put(bus, "synth:ring", "100"); bus.wait_frame(10)
+        check(rd(bus, "synth:ring") == "100.000", "a setting can be written and read back")
 
         for n in (40, 47, 52, 56, 59, 64): note(bus, n, True, 110)
         bus.wait_frame(30)
@@ -92,8 +91,9 @@ with SchwungBus() as bus:
         # Wire Choke stops the strings after every hit (D-D-...), so the rhythm is
         # visible as polyphony going 3, 0, 3, 0 — a pattern that lets chords ring
         # into the next hit never shows 0.
-        put(bus, "midi_fx1:pattern", "Wire Choke"); bus.wait_frame(10)
+        put(bus, "midi_fx1:mode", "Pattern"); put(bus, "midi_fx1:pattern", "Wire Choke"); bus.wait_frame(10)
         check(rd(bus, "midi_fx1:pattern") == "6", "its pattern can be chosen and read back")
+        check(rd(bus, "midi_fx1:style") == "5", "Set Style: the pattern chose its style, Angular, in the player")
         for n in (52, 56, 59): note(bus, n, True)
         seen = set()
         for _ in range(40):                       # ~1.2 s of the pattern running
@@ -101,10 +101,20 @@ with SchwungBus() as bus:
             p = rd(bus, "synth:polyphony", tries=1)
             if p is not None: seen.add(p)
         check("3" in seen and "0" in seen, "the player strikes and lets go in rhythm (polyphony seen: %s)" % sorted(seen))
-        check(rd(bus, "synth:style") == "5", "the player switched HATCHET to its style, Angular, through the protocol (CC 20)")
         for n in (52, 56, 59): note(bus, n, False)
         bus.wait_frame(40)
         check(rd(bus, "synth:polyphony") == "0", "letting go of the chord stops the player and HATCHET")
+
+        # ---- Shape: what you play, as the style plays it ----
+        put(bus, "midi_fx1:mode", "Shape"); put(bus, "midi_fx1:style", "Punk"); bus.wait_frame(10)
+        note(bus, 40, True, 120); bus.wait_frame(20)
+        check(rd(bus, "synth:polyphony") == "3", "Shape, Punk: one low E sounds as a three-string power chord")
+        note(bus, 40, False); bus.wait_frame(30)
+        check(rd(bus, "synth:polyphony") == "0", "... and letting go of it lets go of all three")
+        put(bus, "midi_fx1:style", "Ethereal"); bus.wait_frame(10)
+        check(rd(bus, "synth:ring") == "100.000", "the style's feel reaches HATCHET as an override: its saved Ring is untouched")
+        print("      player key from the host: %s, tempo %s" % (rd(bus, "midi_fx1:key_now"), rd(bus, "midi_fx1:tempo_now")))
+        check(rd(bus, "midi_fx1:key_now") not in (None, ""), "the player reads a key (Move's, or Off when the host gives none)")
     finally:
         put(bus, "midi_fx1:module", "")
         put(bus, "synth:module", "")

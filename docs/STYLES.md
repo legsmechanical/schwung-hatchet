@@ -1,38 +1,42 @@
 # HATCHET styles — design
 
-Status: **steps 1-3 built (2026-10-14)**: articulations, the Style framework with 25 styles, voicings. ✅ marks what exists.
+Status: **built (2026-10-14)**: articulations, styles, voicings, control protocol, HATCHET PLAYER
+with Shape and Pattern modes. Reworked the same day so that each thing is decided in one place.
 
 ## The split
 
-- **HATCHET is the guitar.** It turns notes into a physically modeled string performance.
-- **Style is the guitarist's hands, inside HATCHET.** It *shapes what you play*: your hits keep
-  their timing and their notes; the style decides how a guitarist in that genre would sound them —
-  stroke direction, strum shape, voicing, muting, how long a note rings.
-- **The companion (later) is the guitarist's arrangement.** A MIDI effect in front of HATCHET that
-  *takes over*: hold a chord, it plays a pattern in time. It talks to HATCHET through notes and the
-  control protocol below, so every pattern benefits from the guitar improving.
+- **HATCHET is the guitar and the mechanics of the hands.** Strings, pickups, the pick; how a
+  chord is strummed (speed, range, roll); palm mute, dead notes, choke; hammer-ons, pull-offs and
+  slides; which string a note goes on (hand position); vibrato; open-string drones. It decides
+  nothing about genre. Played on its own it is a plain, natural guitar.
+- **HATCHET PLAYER is the guitarist.** Its **Style** decides how a guitarist in a genre plays what
+  you give it — stroke direction, voicing, which notes are muted or ghosted, choke, legato — and
+  tells HATCHET through notes and the control protocol below. **Shape** mode shapes what you play
+  (your hits keep their timing and notes); **Pattern** mode takes over: hold a chord, it plays.
+- Each decision is made once. HATCHET does not re-interpret what PLAYER sends: a note PLAYER says
+  is muted is muted, a note it says to fret from another is fretted, nothing else is added.
 
 Principle (Josh): *as natural as possible without inferring more than we should about the player's
 intent.* A style may carry a rule ("in Metal, unaccented low notes are muted") because choosing the
 style is the player stating it. Nothing is inferred outside a chosen style. **Palm Mute is always
-also a plain switch.**
+also a plain switch** on HATCHET.
 
 ## Toolkit — what a style is made of
 
-Every style is a setting of these. **Custom** exposes them individually.
+Every style is a setting of these, on PLAYER's pages. **Custom** keeps whatever they are set to.
 
-| Tool | Settings |
-|---|---|
-| **Stroke** | ✅ Alternate · Down Only · Beat 8ths · Beat 16ths |
-| **Strum** | ✅ on/off · speed · string range (all / low 3 / high 4) · upstroke range (all / high 3) · roll |
-| **Voicing** | ✅ Low and High Voicing either side of a split: as played · Power 5 · Power 8 · Octave · 3rds (twin harmony) · 6ths (double-stops); Key + Scale make 3rds/6ths diatonic · Lift Chords (low pad chords fretted up the neck) · Drones (open strings that are chord notes) |
-| **Mute** | ✅ switch · depth · Soft Muted rule · Low Muted rule · accent velocity · split |
-| **Length** | ✅ as played · choke (all / chords / upstrokes) · Ring |
-| **Dead notes** | ✅ switch · Ghosts (soft hits become dead notes) |
-| **Left hand** | ✅ auto legato (harmonies move with the line) · hand position · Position (Open / Up Neck) · auto vibrato (depth, rate, delay) |
-| **Accent** | ✅ accent velocity opens the mute rules · (not yet: velocity to pick hardness per style) |
+| Tool | Settings | Reaches HATCHET as |
+|---|---|---|
+| **Stroke** | Alternate · Down Only · Beat 8ths · Beat 16ths | CC 21 on each stroke |
+| **Strum** | on/off · speed · string range (all / low 3 / high 4) · upstroke range (all / high 3) · roll | feel overrides |
+| **Voicing** | Low and High Voicing either side of a split: as played · Power 5 · Power 8 · Octave · 3rds (twin harmony) · 6ths (double-stops); Key + Scale make 3rds/6ths diatonic · Lift Chords · Drones | the extra notes; Drones as an override |
+| **Mute** | Mute Rule (Soft Muted / Low Muted) · depth · accent velocity · split | CC 102 per note |
+| **Length** | choke (all / chords / upstrokes) · Ring | CC 24 per stroke; Ring override |
+| **Dead notes** | Ghosts (soft hits become dead notes) | CC 31 per note |
+| **Left hand** | Legato (a harmonized line moves together) · Hand Pos · Position (Open / Up Neck) · vibrato (depth, rate, delay) | CC 103 per note; overrides |
 
-Not built: per-style velocity-to-pick-hardness, a "high partial triad" voicing beyond Lift Chords.
+Mute depths are against HATCHET's palm mute curve (900·d² dB/s): about 40% is a half mute, 58% a
+medium chug, 75% a tight chug.
 
 ## The styles
 
@@ -109,26 +113,50 @@ Grouped by Josh's genres. Each lists the idiom, then how the style shapes a pad 
 
 ## Control protocol ✅ (HATCHET listens; anything can send)
 
-For the companion, dAVEBOx automation and external MIDI, on HATCHET's channel. CCs 20–31 are
-undefined in the MIDI spec and unused by either host. "Next" controls apply to the next note or
-chord and then reset; the others are state.
+For HATCHET PLAYER, dAVEBOx automation, a sequencer or a controller, on HATCHET's channel. All the
+CCs used are undefined in the MIDI spec. Four kinds:
+
+- **next** — applies to the next note or chord, then resets.
+- **per-note** — latched onto every note-on that follows it in the same block, then spent; a
+  value sent after the last note-on of a block waits for the next note.
+- **feel** — an **override** of one of HATCHET's settings. Overrides sit on top of the saved
+  values and never change them: they are not saved, CC 119 clears them all, loading a state
+  clears them, and turning that setting on HATCHET yourself takes it back.
+- **state** — stays until changed.
 
 | CC | Control | Kind | Values |
 |---|---|---|---|
-| 20 | Style | state | style index (0 Natural, 1 Literal, 2 Punk … see the Style list) |
-| 21 | Stroke | next | 0 auto · 1–63 down · 64–127 up |
-| 22 | Palm mute | state | 0 off · 1–127 on at that depth |
-| 23 | Dead notes | state | ≥ 64 on |
-| 24 | Choke | next | value × 2 ms (0 = none) |
-| 25 | Strum speed | state | 0–127 |
+| 21 | Stroke | next | 0 HATCHET decides · 1–63 down · 64–127 up |
+| 22 | Palm mute | feel | 0 off · 1–127 on at that depth |
+| 23 | Dead notes | feel | ≥ 64 on |
+| 24 | Choke | next | value × 2 ms (0 = none, even if HATCHET's Choke is set) |
+| 25 | Strum speed | feel | 0–127 |
 | 26 | Strum range | next | 0–42 all · 43–84 low 3 · 85–127 high 4 |
 | 27 | Force string | next | 1–6 = low E … high E · 0 auto |
-| 28 | Force legato | next | ≥ 64: fret the next note on the sounding string instead of picking it |
-| 29 | Vibrato | state | 0–127 depth |
-| 30 | Last-string bend | state | 64 none · 0/127 = ± the Bend Range, on the most recently picked string only |
-| 31 | Ghost | next | ≥ 64: the next pick is a dead note |
+| 28 | Force legato | next | ≥ 64: fret the next note on the string sounding last |
+| 29 | Vibrato | feel | 0–127 depth |
+| 30 | String bend | state | 64 none · 0/127 = ± the Bend Range, on what was picked last |
+| 31 | Ghost | per-note | ≥ 64: a dead note |
+| 102 | Note mute | per-note | 0 open · 1–127 palm-muted at that depth (the heavier of this and the Palm Mute switch wins) |
+| 103 | Legato from | the next note-on | the note to fret it from: the string sounding that note is fretted, not picked. A harmonized step sends 103 + note-on for each voice. If no string can, the note is picked. A release of that note in the same instant is held until after the hammer. |
+| 104 | Drones | feel | ≥ 64 on |
+| 106 | Roll | feel | 0–127 → 0–150 ms |
+| 107 | Ring | feel | 0–127 |
+| 108 | Vib rate | feel | 0–127 → 2–9 Hz |
+| 109 | Vib delay | feel | 0–127 → 0–1000 ms |
+| 110 | Position | feel | ≥ 64 Up Neck |
+| 111 | Strum range (default) | feel | as CC 26 |
+| 112 | Up range | feel | ≥ 64 High 3 |
+| 113 | Auto legato | feel | ≥ 64 on |
+| 114 | Hand pos | feel | ≥ 64 on |
+| 115 | Strum | feel | ≥ 64 on |
+| 119 | Clear overrides | — | any value |
 
-## Takeover patterns (companion, after shaping is nailed)
+The pitch wheel bends what was picked last: one string, or both strings of a double-stop (all
+strings with Bend set to All Strings). Vibrato shakes a held lead note or double-stop, never a
+chord.
+
+## Takeover patterns (HATCHET PLAYER, Pattern mode) ✅
 
 Per genre, hold a chord and it plays. A first list to grow from:
 
@@ -150,10 +178,10 @@ Controls: Pattern, Intensity, Mute/Open (verse/chorus), Swing, Humanize, Fill pa
 
 ## Build order
 
-1. Engine articulations: palm mute **depth**, **dead notes**, **choke**.
-2. Style framework in HATCHET (the toolkit as parameters, styles as named settings, Custom).
-3. Voicing engine (power chords, octaves, double-stops, partial triads, drones), then strum
-   ranges and roll.
-4. The genre styles above, a family at a time, each with an audition render for Josh.
-5. Control protocol. ✅
-6. Companion: takeover patterns.
+1. Engine articulations: palm mute depth, dead notes, choke. ✅
+2. Style framework, voicings, strum ranges and roll. ✅
+3. The genre styles. ✅
+4. Control protocol. ✅
+5. HATCHET PLAYER: takeover patterns. ✅
+6. The split (2026-10-14): styles and the shaping toolkit move to PLAYER (Shape mode); HATCHET
+   keeps the mechanics; feel overrides; key and tempo from the host. ✅

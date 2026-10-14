@@ -120,21 +120,40 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define HATCHET_HAND_SPAN    4     /* frets a hand covers without moving                  */
 
 /* ---- control protocol (docs/STYLES.md) -------------------------------------
- * CCs 20-31 (undefined in MIDI) let a sequencer, dAVEBOx automation or the
- * companion module play HATCHET the way a guitarist would. "Next" controls
- * apply to the next note or chord and then reset; the rest are state. */
-#define CC_STYLE        20   /* style index                                      */
-#define CC_NEXT_STROKE  21   /* 0 auto · 1-63 down · 64-127 up                   */
-#define CC_MUTE_DEPTH   22   /* 0 palm mute off · 1-127 on, at that depth        */
-#define CC_DEAD         23   /* >= 64 fret-hand mute on                          */
-#define CC_NEXT_CHOKE   24   /* value x 2 ms; 0 none                             */
-#define CC_STRUM_SPEED  25   /* 0-127 -> Strum Speed 0-100                       */
-#define CC_NEXT_RANGE   26   /* 0-42 all · 43-84 low 3 · 85-127 high 4           */
-#define CC_NEXT_STRING  27   /* 1-6 low E .. high E; 0 auto                      */
-#define CC_NEXT_LEGATO  28   /* >= 64 fret the next note instead of picking it   */
-#define CC_VIBRATO      29   /* 0-127 -> Vibrato 0-100                           */
-#define CC_STRING_BEND  30   /* 64 = none; bends the last-picked string only     */
-#define CC_NEXT_GHOST   31   /* >= 64 the next pick is a dead note               */
+ * Undefined CCs let HATCHET PLAYER, a sequencer, dAVEBOx automation or a
+ * controller play HATCHET the way a guitarist would. Three kinds:
+ *   next      applies to the next note or chord, then resets;
+ *   per-note  latched onto every note-on that follows it in the same block;
+ *   feel      an OVERRIDE of one of the hand settings. Overrides sit on top
+ *             of the saved values without changing them: they are not saved,
+ *             CC 119 clears them all, and turning the setting yourself takes
+ *             that one back. */
+#define CC_NEXT_STROKE  21   /* next: 0 auto · 1-63 down · 64-127 up              */
+#define CC_MUTE_DEPTH   22   /* feel: 0 palm mute off · 1-127 on, at that depth   */
+#define CC_DEAD         23   /* feel: >= 64 fret-hand mute on                     */
+#define CC_NEXT_CHOKE   24   /* next: value x 2 ms; 0 none                        */
+#define CC_STRUM_SPEED  25   /* feel: Strum Speed                                 */
+#define CC_NEXT_RANGE   26   /* next: 0-42 all · 43-84 low 3 · 85-127 high 4      */
+#define CC_NEXT_STRING  27   /* next: 1-6 low E .. high E; 0 auto                 */
+#define CC_NEXT_LEGATO  28   /* next: >= 64 fret the next note on the last string */
+#define CC_VIBRATO      29   /* feel: Vibrato depth                               */
+#define CC_STRING_BEND  30   /* state: 64 none; bends the last-picked strings     */
+#define CC_NEXT_GHOST   31   /* per-note: >= 64 a dead note                       */
+#define CC_NOTE_MUTE   102   /* per-note: palm mute at this depth; 0 none         */
+#define CC_LEGATO_FROM 103   /* the NEXT note-on only: fret it on the string
+                                sounding this note instead of picking it          */
+#define CC_DRONES      104   /* feel: Drones >= 64 on                             */
+#define CC_ROLL        106   /* feel: Roll, 0-127 -> 0-150 ms                     */
+#define CC_RING        107   /* feel: Ring                                        */
+#define CC_VIB_RATE    108   /* feel: Vib Rate                                    */
+#define CC_VIB_DELAY   109   /* feel: Vib Delay, 0-127 -> 0-1000 ms               */
+#define CC_POSITION    110   /* feel: Position, >= 64 Up Neck                     */
+#define CC_STRUM_RANGE 111   /* feel: Strum Range, as CC 26                       */
+#define CC_UP_RANGE    112   /* feel: Up Range, >= 64 High 3                      */
+#define CC_LEGATO      113   /* feel: Auto Legato, >= 64 on                       */
+#define CC_HAND_POS    114   /* feel: Hand Pos, >= 64 on                          */
+#define CC_STRUM       115   /* feel: Strum, >= 64 on                             */
+#define CC_CLEAR_FEEL  119   /* clear every override                              */
 
 /* ======================================================================== *
  *  Parameters
@@ -153,79 +172,20 @@ static const char *kPickupOpts[] = {
 };
 #define HATCHET_PICKUPS ((int)(sizeof(kPickupOpts) / sizeof(kPickupOpts[0])))
 
-static const char *kStrokeOpts[]   = {"Alternate", "Down Only", "Beat 8ths", "Beat 16ths"};
+static const char *kStrokeOpts[]   = {"Alternate", "Down Only"};
 static const char *kStrumRngOpts[] = {"All", "Low 3", "High 4"};
 static const char *kUpRngOpts[]    = {"All", "High 3"};
-static const char *kVoicingOpts[]  = {"As Played", "Power 5", "Power 8", "Octave", "3rds", "6ths"};
-static const char *kKeyOpts[]      = {"Off", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static const char *kScaleOpts[]    = {"Major", "Minor", "Dorian", "Mixolydian", "Phrygian", "Harm Minor"};
-static const int   kScaleSteps[6][7] = {
-    {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10},
-    {0, 2, 4, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11}};
-static const char *kMuteRuleOpts[] = {"None", "Soft Muted", "Low Muted"};
-static const char *kChokeOnOpts[]  = {"All", "Chords", "Upstrokes"};
 static const char *kPositionOpts[] = {"Open", "Up Neck"};
 static const char *kBendOpts[]     = {"Last String", "All Strings"};
 
-/* ---- Styles: named settings of the hands (docs/STYLES.md) -----------------
- * A style WRITES the hand parameters, like a preset for the player rather than
- * for the guitar, so everything it does is visible and editable afterwards.
- * Every style starts from kStyleBase, so switching style resets what the last
- * one set. "Custom" writes nothing. */
-static const char *kStyleBase =
-    "ring=0 stroke=0 strum=1 strum_spd=50 strum_rng=0 up_rng=0 roll=0 voicing=0 voicing_hi=0 voice_split=60 lift=0 drones=0 "
-    "mute_dep=70 mute_rule=0 accent=100 split=52 ghost=0 ghost_vel=55 choke=0 choke_on=0 "
-    "legato=1 handpos=1 position=0 vib=0 vib_rate=5 vib_dly=300";
-static const struct { const char *name, *set; } kStyles[] = {
-    {"Natural",        ""},
-    {"Literal",        "stroke=1 strum=0 legato=0 handpos=0"},
-    /* punk */
-    {"Punk",           "stroke=1 strum_spd=85 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=96 mute_dep=75 legato=0"},
-    {"Hardcore",       "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=108 mute_dep=85 legato=0"},
-    {"Pop-Punk",       "stroke=3 strum_spd=75 voicing=2 voice_split=60 mute_rule=1 accent=90 mute_dep=60 legato=0"},
-    /* post-punk */
-    {"Angular",        "stroke=3 strum_rng=2 position=1 voicing=3 voice_split=72 choke=80 choke_on=1 ghost=1 ghost_vel=60 legato=0"},
-    {"Atmospheric",    "stroke=2 roll=35 ring=70 position=1 voicing=3 voice_split=76 vib=15 vib_dly=400 drones=1"},
-    /* new wave */
-    {"New Wave",       "stroke=2 strum_spd=70 strum_rng=2 mute_rule=1 accent=95 mute_dep=55 position=1 lift=1"},
-    {"Skank",          "stroke=2 strum_rng=2 up_rng=1 choke=90 position=1 lift=1"},
-    {"Nervous",        "stroke=3 strum_spd=80 strum_rng=2 ghost=1 ghost_vel=65 choke=60 choke_on=1 position=1 lift=1"},
-    /* goth */
-    {"Goth",           "stroke=3 roll=12 ring=80 position=1 vib=10 drones=1"},
-    {"Ethereal",       "stroke=2 roll=60 ring=100 position=1 vib=20 vib_dly=500 drones=1"},
-    /* indie */
-    {"Jangle",         "stroke=3 roll=25 ring=60 strum_spd=55 drones=1"},
-    {"Garage",         "stroke=2 strum_spd=75 voicing=1 voice_split=72 mute_rule=1 accent=100 mute_dep=50 legato=0"},
-    {"Loud-Quiet",     "stroke=2 strum_spd=70 mute_rule=1 accent=85 mute_dep=90"},
-    /* classic metal */
-    {"NWOBHM",         "stroke=0 strum_spd=85 strum_rng=1 voicing=1 voice_split=55 mute_rule=2 split=55 accent=100 mute_dep=80 vib=35 vib_rate=6 vib_dly=250 voicing_hi=4"},
-    {"Doom",           "stroke=1 strum_spd=60 strum_rng=1 voicing=2 voice_split=57 ring=40 vib=40 vib_dly=300"},
-    {"Speed Metal",    "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=55 accent=95 mute_dep=70 vib=30"},
-    /* soul */
-    {"Stax",           "stroke=3 strum_rng=2 choke=110 choke_on=1 position=1 vib=12 vib_dly=350 voicing_hi=5 voice_split=60"},
-    {"Motown",         "stroke=3 strum_spd=85 strum_rng=2 choke=70 choke_on=1 position=1 lift=1"},
-    {"Chicken Scratch","stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=75 choke=50 position=1 lift=1"},
-    /* hard rock */
-    {"Hard Rock",      "stroke=0 strum_spd=70 voicing=2 voice_split=55 ring=35 vib=25 vib_rate=6"},
-    {"Arena",          "stroke=2 strum_spd=50 voicing=2 voice_split=55 ring=60 vib=30"},
-    {"Shred-lite",     "stroke=0 voicing=2 voice_split=52 position=1 vib=40 vib_rate=7 vib_dly=200"},
-    {"Custom",         NULL},
-};
-#define HATCHET_STYLES ((int)(sizeof(kStyles) / sizeof(kStyles[0])))
-static const char *kStyleOpts[HATCHET_STYLES];   /* filled from kStyles at init */
-
+/* Styles — what a guitarist in a genre does with what you play — live in
+ * HATCHET PLAYER, which plays HATCHET through the control protocol. HATCHET is
+ * the guitar and the hands' mechanics: strings, strums, muting, fretting. */
 static const struct { const char *key; const char *const *opts; int n; } kEnums[] = {
     {"pickup",    kPickupOpts,   HATCHET_PICKUPS},
-    {"style",     kStyleOpts,    HATCHET_STYLES},
-    {"stroke",    kStrokeOpts,   4},
+    {"stroke",    kStrokeOpts,   2},
     {"strum_rng", kStrumRngOpts, 3},
     {"up_rng",    kUpRngOpts,    2},
-    {"voicing",   kVoicingOpts,  6},
-    {"voicing_hi",kVoicingOpts,  6},
-    {"key",       kKeyOpts,      13},
-    {"scale",     kScaleOpts,    6},
-    {"mute_rule", kMuteRuleOpts, 3},
-    {"choke_on",  kChokeOnOpts,  3},
     {"position",  kPositionOpts, 2},
     {"bend_to",   kBendOpts,     2},
 };
@@ -244,9 +204,7 @@ typedef struct {
     const char *unit;
 } param_def_t;
 
-/* Order is the order the state blob is written in, and restore applies it in
- * this order — so `style` comes BEFORE the hand settings it writes, and a
- * setting edited after the style was chosen survives a reload. The UI order is
+/* Order is the order the state blob is written in. The UI order is
  * kUiHierarchy's job. */
 static const param_def_t PARAMS[] = {
     /* the guitar */
@@ -259,39 +217,25 @@ static const param_def_t PARAMS[] = {
     {"strike",   "Pick Hard",   "StrikeHardness",    K_NUM,      0, 100,  50, "%"},
     {"depth",    "Pick Depth",  "Pick_Depth",        K_NUM,      0, 200, 100, "%"},
     {"gain",     "Volume",      NULL,                K_HOST,   -60,   6,   0, "dB"},
-    /* the hands: Style writes everything below it */
-    {"style",    "Style",       NULL,                K_ENUM,     0,  25,   0, NULL},
+    /* the hands */
     {"ring",     "Ring",        "Ring",              K_NUM,      0, 100,   0, "%"},
-    {"stroke",   "Stroke",      NULL,                K_ENUM,     0,   3,   0, NULL},
+    {"stroke",   "Stroke",      NULL,                K_ENUM,     0,   1,   0, NULL},
     {"strum",    "Strum",       NULL,                K_TOGGLE,   0,   1,   1, NULL},
     {"strum_spd","Strum Speed", NULL,                K_HOST,     0, 100,  50, "%"},
     {"strum_rng","Strum Range", NULL,                K_ENUM,     0,   2,   0, NULL},
     {"up_rng",   "Up Range",    NULL,                K_ENUM,     0,   1,   0, NULL},
     {"roll",     "Roll",        NULL,                K_HOST,     0, 150,   0, "ms"},
-    {"voicing",  "Low Voicing", NULL,                K_ENUM,     0,   5,   0, NULL},
-    {"voicing_hi","High Voicing",NULL,               K_ENUM,     0,   5,   0, NULL},
-    {"voice_split","Voice Split",NULL,               K_HOST,     0, 127,  60, NULL},
-    {"lift",     "Lift Chords", NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"drones",   "Drones",      NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"mute",     "Palm Mute",   NULL,                K_TOGGLE,   0,   1,   0, NULL},
-    {"mute_dep", "Mute Depth",  NULL,                K_HOST,     0, 100,  70, "%"},
-    {"mute_rule","Mute Rule",   NULL,                K_ENUM,     0,   2,   0, NULL},
-    {"accent",   "Accent Vel",  NULL,                K_HOST,     1, 127, 100, NULL},
-    {"split",    "Mute Below",  NULL,                K_HOST,     0, 127,  52, NULL},
+    {"mute_dep", "Mute Depth",  NULL,                K_HOST,     0, 100,  60, "%"},
     {"dead",     "Dead Notes",  NULL,                K_TOGGLE,   0,   1,   0, NULL},
-    {"ghost",    "Ghosts",      NULL,                K_TOGGLE,   0,   1,   0, NULL},
-    {"ghost_vel","Ghost Vel",   NULL,                K_HOST,     1, 127,  55, NULL},
     {"choke",    "Choke",       NULL,                K_HOST,     0, 250,   0, "ms"},
-    {"choke_on", "Choke On",    NULL,                K_ENUM,     0,   2,   0, NULL},
     {"legato",   "Auto Legato", NULL,                K_TOGGLE,   0,   1,   1, NULL},
     {"handpos",  "Hand Pos",    NULL,                K_TOGGLE,   0,   1,   1, NULL},
     {"position", "Position",    NULL,                K_ENUM,     0,   1,   0, NULL},
     {"vib",      "Vibrato",     NULL,                K_HOST,     0, 100,   0, "%"},
     {"vib_rate", "Vib Rate",    NULL,                K_HOST,     2,   9,   5, "Hz"},
     {"vib_dly",  "Vib Delay",   NULL,                K_HOST,     0, 1000, 300, "ms"},
-    /* the song */
-    {"key",      "Key",         NULL,                K_ENUM,     0,  12,   0, NULL},
-    {"scale",    "Scale",       NULL,                K_ENUM,     0,   5,   0, NULL},
     /* MIDI */
     {"pw_range", "Bend Range",  "Midi_PitchWheel_range", K_NUM,  0,  12,   2, "st"},
     {"sens",     "Vel Sens",    NULL,                K_HOST,     0, 100, 100, "%"},
@@ -316,12 +260,11 @@ typedef struct {
     FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_trigger, *z_pick_up, *z_pitchwheel, *z_wake;
     FAUSTFLOAT *z_legato, *z_glide_ms, *z_mute, *z_dead;
     uint64_t    choke_at;    /* frame the fret hand lets go (Choke), 0 = never */
-    float       rule_mute;   /* palm mute a style rule put on this note           */
-    float       rule_dead;   /* ... or a ghost (fret-hand mute)                    */
+    float       note_mute;   /* palm mute the protocol put on this note (CC 102)  */
+    float       note_dead;   /* ... or a ghost, a fret-hand mute (CC 31)           */
     float       ev_mute, ev_dead;
-    int         ev_chord;    /* the pick is part of a strum                        */
-    int         derived_of;  /* played note this one was ADDED for (voicing, drone), or -1 */
     float       ev_choke_ms; /* a protocol choke for this pick, or -1               */
+    int         drone;       /* an open string ringing with a chord (Drones)        */
     int         note;        /* MIDI note sounding on this string, or -1 when free */
     uint32_t    age;         /* note-on counter value when it was last picked      */
     int         sustained;   /* key is up, the pedal is holding it                 */
@@ -343,9 +286,14 @@ typedef struct {
     float       prev[MOVE_FRAMES_PER_BLOCK];   /* last block, for the coupling     */
 } hatchet_string_t;
 
+/* A note-on waiting for the next block, with what the protocol attached to it. */
+typedef struct { int note; float vel; int rel; float mute; int ghost; int from; } inbox_t;
+
 typedef struct {
     hatchet_string_t s[HATCHET_STRINGS];
-    float    value[HATCHET_PARAM_COUNT];      /* display units */
+    float    value[HATCHET_PARAM_COUNT];      /* display units: the saved settings      */
+    float    ov[HATCHET_PARAM_COUNT];         /* protocol overrides ...                 */
+    uint8_t  has_ov[HATCHET_PARAM_COUNT];     /* ... where set (not NAN: -ffast-math)   */
     uint32_t counter;
     int      sustain_pedal;
     int      next_up;                     /* 1 if the NEXT stroke is an upstroke */
@@ -354,23 +302,24 @@ typedef struct {
     uint32_t rng;                         /* xorshift state for the per-pick values */
     int      no_sleep;                    /* test hook: compute every string always */
     uint64_t now;                         /* frames rendered so far                 */
-    int      inbox_note[HATCHET_INBOX];   /* note-ons since the last block          */
-    float    inbox_vel[HATCHET_INBOX];
-    int      inbox_release[HATCHET_INBOX];
+    inbox_t  inbox[HATCHET_INBOX];        /* note-ons since the last block          */
     int      inbox_n;
+    int      held_off[HATCHET_INBOX];     /* releases of notes a waiting note-on is */
+    int      nheld_off;                   /* fretted FROM: let go after it is       */
     int      group_active, group_up, group_count;
     uint64_t group_start;
+    int      group_mask;                  /* strings picked in the current group    */
     int      hand;                        /* lowest fret of the hand's position     */
     float    bend;                        /* pitch wheel, -1..1                     */
     /* protocol: next-event overrides (-1 = none) and state */
-    int      nx_stroke, nx_range, nx_string, nx_legato, nx_ghost;
+    int      nx_stroke, nx_range, nx_string, nx_legato;
     float    nx_choke_ms;
+    float    pn_mute; int pn_ghost;       /* per-note values, latched onto note-ons */
+    int      pn_used;                     /* ... and taken by one: reset after the block */
+    int      pn_from;                     /* CC 103, for the next note-on only, or -1 */
     int      last_string;                 /* most recently picked string           */
     float    string_bend;                 /* CC 30, in pitch-wheel units           */
     float    vib_phase;
-    int      derived[128][6];             /* notes a Voicing or Drones added for a played one */
-    int      nderived[128];
-    int      lifted[128];                 /* the note Lift Chords moved a played one to, or -1 */
     char     module_dir[512];
 } hatchet_t;
 
@@ -390,19 +339,45 @@ static int held_count(const hatchet_t *a) {
 }
 
 static void apply_hand(hatchet_t *a);
-static void apply_style(hatchet_t *a, int style);
 
-static void set_value(hatchet_t *a, int i, float display) {
+/* What a setting is right now: a protocol override if there is one, else the
+ * saved value. */
+static float eff(const hatchet_t *a, int i) { return a->has_ov[i] ? a->ov[i] : a->value[i]; }
+
+static float fit(int i, float display) {
     const param_def_t *p = &PARAMS[i];
     float v = clampf(display, p->min, p->max);
-    if (p->kind == K_ENUM) v = floorf(v + 0.5f);
-    a->value[i] = v;
-    if (!strcmp(p->key, "style")) apply_style(a, (int)v);
+    return p->kind == K_ENUM ? floorf(v + 0.5f) : v;
+}
+
+/* Pass a setting's current value on to what it drives. */
+static void apply_param(hatchet_t *a, int i) {
+    const param_def_t *p = &PARAMS[i];
     if (!strcmp(p->key, "mute") || !strcmp(p->key, "mute_dep") || !strcmp(p->key, "dead")) apply_hand(a);
     if (!p->zone) return;
+    float v = eff(a, i);
     float z = (p->kind == K_TOGGLE) ? (v >= 0.5f ? 1.0f : 0.0f) : v;
     for (int s = 0; s < HATCHET_STRINGS; s++)
         if (a->s[s].zone[i]) *a->s[s].zone[i] = (FAUSTFLOAT)z;
+}
+
+/* A saved setting. Changing it yourself takes it back from an override. */
+static void set_value(hatchet_t *a, int i, float display) {
+    float v = fit(i, display);
+    if (v != a->value[i]) a->has_ov[i] = 0;
+    a->value[i] = v;
+    apply_param(a, i);
+}
+
+static void set_override(hatchet_t *a, int i, float display) {
+    if (i < 0) return;
+    a->ov[i] = fit(i, display); a->has_ov[i] = 1;
+    apply_param(a, i);
+}
+
+static void clear_overrides(hatchet_t *a) {
+    for (int i = 0; i < HATCHET_PARAM_COUNT; i++)
+        if (a->has_ov[i]) { a->has_ov[i] = 0; apply_param(a, i); }
 }
 
 /* ======================================================================== *
@@ -413,40 +388,23 @@ static int string_can_play(int s, int note) {
     return note >= low && note <= kOpen[s] + HATCHET_FRETS;
 }
 
-static int on(const hatchet_t *a, const char *key) { return a->value[param_index(key)] >= 0.5f; }
+static int on(const hatchet_t *a, const char *key) { return eff(a, param_index(key)) >= 0.5f; }
 
-static float val(const hatchet_t *a, const char *key) { return a->value[param_index(key)]; }
+static float val(const hatchet_t *a, const char *key) { return eff(a, param_index(key)); }
 
 /* Palm mute and dead notes are the hand resting on the strings: the switches
- * apply to every string, ringing or not, the moment they change; a style's
- * rule applies to the note it was decided for. The heavier of the two wins. */
+ * apply to every string, ringing or not, the moment they change; a per-note
+ * mute from the protocol applies to the note it came with. The heavier wins. */
 static void apply_hand(hatchet_t *a) {
     float mute = on(a, "mute") ? val(a, "mute_dep") / 100.0f : 0.0f;
     float dead = on(a, "dead") ? 1.0f : 0.0f;
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         const hatchet_string_t *st = &a->s[s];
-        if (st->z_mute) *st->z_mute = (FAUSTFLOAT)fmaxf(mute, st->rule_mute);
-        if (st->z_dead) *st->z_dead = (FAUSTFLOAT)fmaxf(dead, st->rule_dead);
+        if (st->z_mute) *st->z_mute = (FAUSTFLOAT)fmaxf(mute, st->note_mute);
+        if (st->z_dead) *st->z_dead = (FAUSTFLOAT)fmaxf(dead, st->note_dead);
     }
 }
 
-static void apply_style(hatchet_t *a, int style) {
-    if (style < 0 || style >= HATCHET_STYLES || !kStyles[style].set) return;   /* Custom */
-    for (int pass = 0; pass < 2; pass++) {
-        const char *s = pass ? kStyles[style].set : kStyleBase;
-        while (*s) {
-            while (*s == ' ') s++;
-            char key[24]; int k = 0;
-            while (*s && *s != '=' && k < 23) key[k++] = *s++;
-            key[k] = 0;
-            if (*s != '=') break;
-            float v = (float)atof(++s);
-            while (*s && *s != ' ') s++;
-            int i = param_index(key);
-            if (i >= 0 && strcmp(key, "style") != 0) set_value(a, i, v);
-        }
-    }
-}
 static int ms_to_frames(float ms) { return (int)(ms * (float)MOVE_SAMPLE_RATE / 1000.0f); }
 
 /* How far a fret is from where the hand is. Open strings need no hand. */
@@ -509,26 +467,21 @@ static void string_release(hatchet_string_t *st) {
     st->note = -1;
     st->nkeys = 0;
     st->sustained = 0;
-    st->rule_mute = 0.0f;
-    st->rule_dead = 0.0f;
-    st->derived_of = -1;
+    st->note_mute = 0.0f;
+    st->note_dead = 0.0f;
+    st->drone = 0;
 }
 
-/* Book a pick: the string is the note's from now, the sound starts at `at`. */
-static void schedule_pick(hatchet_t *a, int s, int note, float vel, int up, uint64_t at) {
+/* Book a pick: the string is the note's from now, the sound starts at `at`.
+ * `mute` and `dead` came with the note from the protocol (CC 102, CC 31). */
+static void schedule_pick(hatchet_t *a, int s, int note, float vel, int up, uint64_t at, float mute, int dead) {
     hatchet_string_t *st = &a->s[s];
     st->ev_active = 1; st->ev_at = at; st->ev_note = note; st->ev_vel = vel; st->ev_up = up; st->ev_release = 0;
-    /* The style's rules, decided from how THIS note was played. */
-    int v127 = (int)(vel * 127.0f + 0.5f);
-    int accent = v127 >= (int)val(a, "accent");
-    int rule = (int)val(a, "mute_rule");
-    int muted = (rule == 1 && !accent) || (rule == 2 && !accent && note < (int)val(a, "split"));
-    st->ev_mute = muted ? val(a, "mute_dep") / 100.0f : 0.0f;
-    st->ev_dead = ((on(a, "ghost") && v127 < (int)val(a, "ghost_vel")) || a->nx_ghost) ? 1.0f : 0.0f;
+    st->ev_mute = mute;
+    st->ev_dead = dead ? 1.0f : 0.0f;
     st->ev_choke_ms = a->nx_choke_ms;
-    st->ev_chord = 0;
+    st->drone = 0;
     st->note = note;
-    st->derived_of = -1;
     st->keys[0] = note; st->nkeys = 1;
     st->sustained = 0;
     st->quiet = 0;
@@ -550,12 +503,10 @@ static void fire_pick(hatchet_t *a, hatchet_string_t *st) {
     if (st->z_key)      *st->z_key      = (FAUSTFLOAT)st->ev_note;
     st->pending = st->ev_vel;
     st->onset = st->ev_at;
-    st->rule_mute = st->ev_mute;
-    st->rule_dead = st->ev_dead;
-    float choke_ms = val(a, "choke");
-    int choke_on = (int)val(a, "choke_on");
-    int chokes = choke_ms > 0.0f && (choke_on == 0 || (choke_on == 1 && st->ev_chord) || (choke_on == 2 && st->ev_up));
-    if (st->ev_choke_ms >= 0.0f) { choke_ms = st->ev_choke_ms; chokes = choke_ms > 0.0f; }
+    st->note_mute = st->ev_mute;
+    st->note_dead = st->ev_dead;
+    float choke_ms = st->ev_choke_ms >= 0.0f ? st->ev_choke_ms : val(a, "choke");
+    int chokes = choke_ms > 0.0f;
     a->last_string = (int)(st - a->s);
     st->choke_at = chokes ? st->ev_at + (uint64_t)ms_to_frames(choke_ms) : 0;
     st->ev_active = 0;
@@ -585,7 +536,7 @@ static int legato_string(const hatchet_t *a, int note) {
     int held = -1;
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         const hatchet_string_t *st = &a->s[s];
-        if (st->nkeys == 0 || st->sustained || st->derived_of >= 0) continue;   /* added notes ride along */
+        if (st->nkeys == 0 || st->sustained || st->drone) continue;
         if (held >= 0) return -1;                       /* two held: a chord, not a line */
         held = s;
     }
@@ -601,19 +552,14 @@ static int legato_string(const hatchet_t *a, int note) {
 /* Which way the pick goes, for a single note or a strum.
  *   Alternate   single notes alternate; strums follow the beat in 8ths
  *   Down Only   every stroke down (punk, Sabbath)
- *   Beat 8ths   both follow an 8th-note pendulum: down on the beat, up on "and"
- *   Beat 16ths  both follow a 16th-note pendulum (funk, soul, jangle)
  * "Follow the beat" needs the transport; with it stopped, strokes alternate
- * while you keep playing and start down after a rest. */
+ * while you keep playing and start down after a rest. HATCHET PLAYER's
+ * 8th/16th pendulums arrive as an explicit stroke (CC 21). */
 static int stroke_up(hatchet_t *a, int chord) {
     if (a->nx_stroke >= 0) { int up = a->nx_stroke; a->next_up = !up; return up; }
-    int mode = (int)val(a, "stroke");
-    if (mode == 1) { a->next_up = 0; return 0; }
+    if ((int)val(a, "stroke") == 1) { a->next_up = 0; return 0; }
     double bp = (g_host && g_host->get_beat_position) ? g_host->get_beat_position() : -1.0;
-    int per_beat = (mode == 3) ? 4 : 2;
-    int follow = bp >= 0.0 && (mode >= 2 || chord);
-    if (mode == 0 && chord) per_beat = 2;
-    int up = follow ? fmod(bp * per_beat + 0.25, 2.0) >= 1.0 : a->next_up;
+    int up = (chord && bp >= 0.0) ? fmod(bp * 2.0 + 0.25, 2.0) >= 1.0 : a->next_up;
     a->next_up = !up;
     return up;
 }
@@ -626,73 +572,8 @@ static float strum_gap_ms(const hatchet_t *a, float vel, int up) {
     return fmaxf(gap, val(a, "roll"));          /* Roll: a slow, arpeggiated strum */
 }
 
-static int floordiv(int x, int d) { return x >= 0 ? x / d : -((-x + d - 1) / d); }
-
-/* `steps` scale degrees away from `note` in the song's key (+2 is a third up,
- * -5 a sixth down). A note outside the scale keeps its chromatic offset. With
- * no key set: the parallel intervals a player reaches for without thinking —
- * a major third up, a minor sixth down. */
-static int diatonic(const hatchet_t *a, int note, int steps) {
-    int key = (int)val(a, "key");
-    if (key == 0) return note + (steps == 2 ? 4 : steps == -5 ? -8 : 0);
-    const int *sc = kScaleSteps[(int)val(a, "scale")];
-    int rel = note - (key - 1);
-    int oct = floordiv(rel, 12), pc = rel - oct * 12, d = 0;
-    for (int i = 0; i < 7; i++) if (sc[i] <= pc) d = i;
-    int t = d + steps, toct = floordiv(t, 7);
-    return (key - 1) + (oct + toct) * 12 + sc[t - toct * 7] + (pc - sc[d]);
-}
-
-/* What a guitarist in the style frets for ONE played note: below Voice Split
- * the Low Voicing, at or above it the High Voicing. */
-static int voice_notes(const hatchet_t *a, int note, int out[3]) {
-    int v = (note < (int)val(a, "voice_split")) ? (int)val(a, "voicing") : (int)val(a, "voicing_hi");
-    int add[3], n = 0, m = 0;
-    if (v == 1) add[n++] = note + 7;
-    if (v == 2) { add[n++] = note + 7; add[n++] = note + 12; }
-    if (v == 3) add[n++] = note + 12;
-    if (v == 4) add[n++] = diatonic(a, note, 2);
-    if (v == 5) add[n++] = diatonic(a, note, -5);
-    for (int i = 0; i < n; i++)
-        if (add[i] != note && add[i] >= HATCHET_MIN_NOTE && add[i] <= HATCHET_MAX_NOTE) out[m++] = add[i];
-    return m;
-}
-
-typedef struct { int note; float vel; int rel; int src; int string; } entry_t;
+typedef struct { int note; float vel; int rel; float mute; int ghost; int string; int drone; } entry_t;
 static void note_off(hatchet_t *a, int note);
-
-/* A played note with its voicing, moved as a hand moves: the played string and
- * the strings carrying its added notes are re-fretted together, so a
- * harmonized line can still hammer and pull off. Returns 1 if it did. */
-static int legato_linked(hatchet_t *a, int note, const int *d, int nd, int release) {
-    int s = legato_string(a, note);
-    if (s < 0) return 0;
-    hatchet_string_t *st = &a->s[s];
-    int old = st->note;
-    int ds[6], nds = 0;
-    for (int t = 0; t < HATCHET_STRINGS && nds < 6; t++)
-        if (a->s[t].derived_of == old && a->s[t].nkeys > 0) ds[nds++] = t;
-    if (nds != nd) return 0;
-    for (int i = 1; i < nds; i++) for (int j = i; j > 0 && a->s[ds[j]].note < a->s[ds[j - 1]].note; j--) { int x = ds[j]; ds[j] = ds[j - 1]; ds[j - 1] = x; }
-    int dd[3]; for (int i = 0; i < nd; i++) dd[i] = d[i];
-    for (int i = 1; i < nd; i++) for (int j = i; j > 0 && dd[j] < dd[j - 1]; j--) { int x = dd[j]; dd[j] = dd[j - 1]; dd[j - 1] = x; }
-    for (int i = 0; i < nd; i++) {
-        hatchet_string_t *t = &a->s[ds[i]];
-        if (!string_can_play(ds[i], dd[i]) || abs(dd[i] - t->note) > HATCHET_SLIDE_MAX || t->nkeys >= HATCHET_STACK) return 0;
-    }
-    st->keys[st->nkeys++] = note;
-    refret(a, s, note);
-    a->nderived[note] = 0;
-    for (int i = 0; i < nd; i++) {
-        hatchet_string_t *t = &a->s[ds[i]];
-        t->keys[t->nkeys++] = dd[i];
-        refret(a, ds[i], dd[i]);
-        t->derived_of = note;
-        a->derived[note][a->nderived[note]++] = dd[i];
-    }
-    if (release) note_off(a, note);                   /* pressed and let go in one block */
-    return 1;
-}
 
 /* Everything that arrived since the last block, all at the same instant. */
 static void process_inbox_inner(hatchet_t *a, int n);
@@ -701,17 +582,34 @@ static void process_inbox(hatchet_t *a) {
     if (n == 0) return;
     a->inbox_n = 0;
     process_inbox_inner(a, n);
-    /* the protocol's "next" controls were for these notes */
-    a->nx_stroke = a->nx_range = a->nx_string = -1; a->nx_legato = a->nx_ghost = 0; a->nx_choke_ms = -1.0f;
+    int k = a->nheld_off; a->nheld_off = 0;
+    for (int i = 0; i < k; i++) note_off(a, a->held_off[i]);
+    /* the protocol's "next" controls were for these notes; per-note values
+     * that a note-on took are spent, one sent after the last note-on is not */
+    a->nx_stroke = a->nx_range = a->nx_string = -1; a->nx_legato = 0; a->nx_choke_ms = -1.0f;
+    if (a->pn_used) { a->pn_mute = 0.0f; a->pn_ghost = 0; a->pn_used = 0; }
 }
 
-/* Protocol: fret this note on the string sounding now (the last picked), if it
- * can reach it — a hammer, pull or slide the sender asked for explicitly. */
-static int forced_legato(hatchet_t *a, int note) {
-    int s = a->last_string;
-    if (s < 0 || a->s[s].note < 0 || a->s[s].ev_active || a->s[s].nkeys >= HATCHET_STACK) return -1;
-    if (!string_can_play(s, note) || abs(note - a->s[s].note) > HATCHET_SLIDE_MAX || note == a->s[s].note) return -1;
-    return s;
+/* Fret `note` on string `s` without picking it (hammer, pull, slide). */
+static int fret_on(hatchet_t *a, int s, int note) {
+    hatchet_string_t *st = &a->s[s];
+    if (s < 0 || st->note < 0 || st->ev_active || st->nkeys >= HATCHET_STACK) return 0;
+    if (!string_can_play(s, note) || abs(note - st->note) > HATCHET_SLIDE_MAX || note == st->note) return 0;
+    st->keys[st->nkeys++] = note;
+    refret(a, s, note);
+    return 1;
+}
+
+/* Protocol: the string a fretted (not picked) note goes on. CC 103 names the
+ * note it moves from, which lets a harmonized line move all its strings; CC 28
+ * means the string sounding last. -1 when that string cannot reach it. */
+static int protocol_legato_string(const hatchet_t *a, int from) {
+    if (from >= 0) {
+        for (int s = 0; s < HATCHET_STRINGS; s++)
+            if (a->s[s].note == from && a->s[s].nkeys > 0 && !a->s[s].sustained) return s;
+        return -1;
+    }
+    return a->nx_legato ? a->last_string : -1;
 }
 
 static void process_inbox_inner(hatchet_t *a, int n) {
@@ -720,48 +618,46 @@ static void process_inbox_inner(hatchet_t *a, int n) {
     uint64_t window = (uint64_t)ms_to_frames(HATCHET_GROUP_MS);
     int in_group = a->group_active && (a->now - a->group_start) <= window;
 
+    /* Notes the protocol asked to be fretted, not picked, go first: each one
+     * moves its own string, so a melody and its harmony step together. */
     entry_t e[HATCHET_INBOX + HATCHET_STRINGS];
     int ne = 0;
-    for (int i = 0; i < n; i++) e[ne++] = (entry_t){a->inbox_note[i], a->inbox_vel[i], a->inbox_release[i], -1, -1};
-
-    /* One note, on its own: voiced as the style frets it, then a pick, or a
-     * legato step that carries its voicing along. */
-    if (n == 1 && !in_group) {
-        int note = e[0].note, d[3];
-        int nd = voice_notes(a, note, d);
-        if (nd == 0) {
-            int s = a->nx_legato ? forced_legato(a, note) : legato_string(a, note);
-            if (s >= 0) {
-                hatchet_string_t *st = &a->s[s];
-                st->keys[st->nkeys++] = note;
-                refret(a, s, note);
-                if (e[0].rel) { st->nkeys--; refret(a, s, st->keys[st->nkeys - 1]); }
-                return;
+    for (int i = 0; i < n; i++) {
+        const inbox_t *in = &a->inbox[i];
+        if (in->from >= 0 || a->nx_legato) {
+            int s = protocol_legato_string(a, in->from);
+            if (fret_on(a, s, in->note)) {
+                if (in->rel) note_off(a, in->note);           /* pressed and let go in one block */
+                continue;
             }
-            s = (a->nx_string >= 0 && string_can_play(a->nx_string, note)) ? a->nx_string : choose_string(a, note);
-            if (s < 0) return;
-            int up = stroke_up(a, 0);
-            schedule_pick(a, s, note, e[0].vel, up, a->now);
-            a->s[s].ev_release = e[0].rel;
-            a->group_active = 1; a->group_start = a->now; a->group_count = 1; a->group_up = up;
+        }
+        e[ne++] = (entry_t){in->note, in->vel, in->rel, in->mute, in->ghost, -1, 0};
+    }
+    if (ne == 0) return;
+
+    /* One note, on its own: a legato step on the string under the finger, or
+     * a pick. */
+    if (ne == 1 && !in_group) {
+        int note = e[0].note;
+        int s = legato_string(a, note);
+        if (s >= 0 && fret_on(a, s, note)) {
+            if (e[0].rel) note_off(a, note);
             return;
         }
-        if (legato_linked(a, note, d, nd, e[0].rel)) return;
-        for (int i = 0; i < nd; i++) e[ne++] = (entry_t){d[i], e[0].vel, e[0].rel, note, -1};
-    } else if (on(a, "lift") && n >= 2) {
-        /* Lift Chords: a chord played low on the pads is fretted up the neck,
-         * where new wave and soul players put their partial chords. */
-        for (int i = 0; i < ne; i++) {
-            int src = e[i].note, to = src;
-            while (to < 59 && to + 12 <= HATCHET_MAX_NOTE) to += 12;
-            if (to != src) { e[i].note = to; a->lifted[src] = to; }
-        }
+        s = (a->nx_string >= 0 && string_can_play(a->nx_string, note)) ? a->nx_string : choose_string(a, note);
+        if (s < 0) return;
+        int up = stroke_up(a, 0);
+        schedule_pick(a, s, note, e[0].vel, up, a->now, e[0].mute, e[0].ghost);
+        a->s[s].ev_release = e[0].rel;
+        a->group_active = 1; a->group_start = a->now; a->group_count = 1; a->group_up = up;
+        a->group_mask = 1 << s;
+        return;
     }
 
     /* Two or more starting together, or more arriving into a strum already
      * under way: one chord. */
     if (!in_group) {
-        a->group_active = 1; a->group_start = a->now; a->group_count = 0;
+        a->group_active = 1; a->group_start = a->now; a->group_count = 0; a->group_mask = 0;
         a->group_up = stroke_up(a, 1);
     }
     for (int i = 1; i < ne; i++)                         /* lowest note chooses first */
@@ -782,16 +678,17 @@ static void process_inbox_inner(hatchet_t *a, int n) {
     g_range_pref = 0;
     /* Drones: open strings that are notes of the chord ring with it, the way a
      * chord shape leaves them open. Only the chord's own notes — never added
-     * pitches. */
+     * pitches. A drone belongs to no key: it rings until the string is
+     * needed, or it is muted. */
     if (on(a, "drones") && m >= 2) {
-        int pcs = 0, low = e[0].note, lowsrc = e[0].src >= 0 ? e[0].src : e[0].note;
-        for (int k = 0; k < m; k++) { pcs |= 1 << (e[k].note % 12); if (e[k].note < low) { low = e[k].note; lowsrc = e[k].src >= 0 ? e[k].src : e[k].note; } }
+        int pcs = 0;
+        for (int k = 0; k < m; k++) pcs |= 1 << (e[k].note % 12);
         for (int s = 0; s < HATCHET_STRINGS; s++) {
             if (a->s[s].note >= 0 || a->s[s].ev_active || !(pcs & (1 << (kOpen[s] % 12)))) continue;
             int dup = 0; for (int k = 0; k < m; k++) if (e[k].note == kOpen[s]) dup = 1;
             if (dup || m >= HATCHET_INBOX + HATCHET_STRINGS) continue;
             a->s[s].note = kOpen[s];
-            e[m++] = (entry_t){kOpen[s], e[0].vel * 0.9f, 0, lowsrc, s};
+            e[m++] = (entry_t){kOpen[s], e[0].vel * 0.9f, 0, e[0].mute, 0, s, 1};
         }
     }
     /* A downstroke meets the low strings first, an upstroke the high ones. */
@@ -810,44 +707,31 @@ static void process_inbox_inner(hatchet_t *a, int n) {
         }
         int s = e[k].string;
         a->s[s].note = -1;                               /* schedule_pick re-claims it */
-        schedule_pick(a, s, e[k].note, vel, a->group_up, at);
-        a->s[s].ev_chord = m > 1;
+        schedule_pick(a, s, e[k].note, vel, a->group_up, at, e[k].mute, e[k].ghost);
         a->s[s].ev_release = e[k].rel;
-        if (e[k].src >= 0) {
-            a->s[s].derived_of = e[k].src;
-            if (a->nderived[e[k].src] < 6) a->derived[e[k].src][a->nderived[e[k].src]++] = e[k].note;
-        }
+        a->s[s].drone = e[k].drone;
+        a->group_mask |= 1 << s;
     }
     a->group_count += m;
 }
 
-static void inbox_add(hatchet_t *a, int note, float velocity) {
-    if (a->inbox_n >= HATCHET_INBOX || note < 0 || note > 127) return;
-    for (int i = 0; i < a->inbox_n; i++) if (a->inbox_note[i] == note) return;
-    a->inbox_note[a->inbox_n] = note;
-    a->inbox_vel[a->inbox_n] = velocity;
-    a->inbox_release[a->inbox_n] = 0;
-    a->inbox_n++;
-}
-
 static void note_on(hatchet_t *a, int note, float velocity) {
     if (note < 0 || note > 127) return;
-    a->nderived[note] = 0;
-    a->lifted[note] = -1;
-    inbox_add(a, note, velocity);
+    int from = a->pn_from; a->pn_from = -1;
+    if (a->inbox_n >= HATCHET_INBOX) return;
+    for (int i = 0; i < a->inbox_n; i++) if (a->inbox[i].note == note) return;
+    a->inbox[a->inbox_n++] = (inbox_t){note, velocity, 0, a->pn_mute, a->pn_ghost, from};
+    a->pn_used = 1;
 }
 
-static void note_off_one(hatchet_t *a, int note);
 static void note_off(hatchet_t *a, int note) {
     if (note < 0 || note > 127) return;
-    note_off_one(a, a->lifted[note] >= 0 ? a->lifted[note] : note);
-    for (int i = 0; i < a->nderived[note]; i++) note_off_one(a, a->derived[note][i]);
-    a->nderived[note] = 0;
-    a->lifted[note] = -1;
-}
-static void note_off_one(hatchet_t *a, int note) {
     for (int i = 0; i < a->inbox_n; i++)                  /* not yet played: play it short */
-        if (a->inbox_note[i] == note) { a->inbox_release[i] = 1; return; }
+        if (a->inbox[i].note == note) { a->inbox[i].rel = 1; return; }
+    /* A finger lifted in the same instant the next one goes down on its string
+     * (CC 103): lift it after, or the string would stop before the hammer. */
+    for (int i = 0; i < a->inbox_n; i++)
+        if (a->inbox[i].from == note && a->nheld_off < HATCHET_INBOX) { a->held_off[a->nheld_off++] = note; return; }
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         hatchet_string_t *st = &a->s[s];
         int k = -1;
@@ -862,13 +746,25 @@ static void note_off_one(hatchet_t *a, int note) {
         if (a->sustain_pedal) st->sustained = 1;
         else string_release(st);
     }
+    /* Drones belong to no key: they ring while any fretted note does. */
+    for (int s = 0; s < HATCHET_STRINGS; s++)
+        if (a->s[s].nkeys > 0 && !a->s[s].drone && !a->s[s].sustained) return;
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
+        hatchet_string_t *st = &a->s[s];
+        if (!st->drone || st->nkeys == 0) continue;
+        if (st->ev_active) { st->ev_release = 1; continue; }
+        if (a->sustain_pedal) st->sustained = 1;
+        else string_release(st);
+    }
 }
 
 static void all_notes_off(hatchet_t *a) {
     for (int s = 0; s < HATCHET_STRINGS; s++) string_release(&a->s[s]);
     a->sustain_pedal = 0;
     a->inbox_n = 0;
+    a->nheld_off = 0;
     a->group_active = 0;
+    a->pn_from = -1;
 }
 
 /* ======================================================================== *
@@ -877,24 +773,21 @@ static void all_notes_off(hatchet_t *a) {
 static const char *kUiHierarchy =
 "{\"modes\":null,\"levels\":{"
  "\"root\":{\"label\":\"HATCHET\","
-   "\"knobs\":[\"style\",\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"gain\"],"
+   "\"knobs\":[\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"strike\",\"gain\"],"
    "\"params\":["
-     "\"style\",\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"gain\","
+     "\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"strike\",\"gain\","
      "{\"level\":\"strum\",\"label\":\"Strum\"},"
-     "{\"level\":\"voicing\",\"label\":\"Voicing\"},"
      "{\"level\":\"mute\",\"label\":\"Muting\"},"
      "{\"level\":\"hand\",\"label\":\"Left Hand\"},"
      "{\"level\":\"pick\",\"label\":\"Pick\"},"
      "{\"level\":\"midi\",\"label\":\"MIDI\"}"
    "]},"
- "\"strum\":{\"name\":\"Strum\",\"knobs\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\"],"
-   "\"params\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\"]},"
- "\"voicing\":{\"name\":\"Voicing\",\"knobs\":[\"voicing\",\"voicing_hi\",\"voice_split\",\"lift\",\"drones\",\"key\",\"scale\"],"
-   "\"params\":[\"voicing\",\"voicing_hi\",\"voice_split\",\"lift\",\"drones\",\"key\",\"scale\"]},"
- "\"mute\":{\"name\":\"Muting\",\"knobs\":[\"mute\",\"mute_dep\",\"mute_rule\",\"accent\",\"split\",\"dead\",\"ghost\",\"ghost_vel\"],"
-   "\"params\":[\"mute\",\"mute_dep\",\"mute_rule\",\"accent\",\"split\",\"dead\",\"ghost\",\"ghost_vel\"]},"
- "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"choke\",\"choke_on\"],"
-   "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"choke\",\"choke_on\"]},"
+ "\"strum\":{\"name\":\"Strum\",\"knobs\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\",\"drones\"],"
+   "\"params\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\",\"drones\"]},"
+ "\"mute\":{\"name\":\"Muting\",\"knobs\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"],"
+   "\"params\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"]},"
+ "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\"],"
+   "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\"]},"
  "\"pick\":{\"name\":\"Pick\",\"knobs\":[\"strike\",\"depth\",\"ring\"],"
    "\"params\":[\"strike\",\"depth\",\"ring\"]},"
  "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\",\"bend_to\"],"
@@ -956,8 +849,13 @@ static int build_state(hatchet_t *a, char *buf, int buf_len) {
 static void restore_state(hatchet_t *a, const char *json) {
     float f;
     if (json_get_number(json, "octave_transpose", &f) == 0) a->octave_transpose = (int)f;
-    for (int i = 0; i < HATCHET_PARAM_COUNT; i++)
-        if (json_get_number(json, PARAMS[i].key, &f) == 0) set_value(a, i, f);
+    for (int i = 0; i < HATCHET_PARAM_COUNT; i++) {
+        if (json_get_number(json, PARAMS[i].key, &f) != 0) continue;
+        /* before the split, Stroke 2 and 3 were the beat pendulums (now HATCHET PLAYER's) */
+        if (!strcmp(PARAMS[i].key, "stroke") && f > 1.5f) f = 0.0f;
+        set_value(a, i, f);
+    }
+    clear_overrides(a);
 }
 
 /* ======================================================================== *
@@ -974,16 +872,16 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
     a->rng = 0x9E3779B9u;
     a->no_sleep = 0;
     a->now = 0;
-    a->inbox_n = 0;
+    a->inbox_n = 0; a->nheld_off = 0;
     a->group_active = 0; a->group_up = 0; a->group_count = 0; a->group_start = 0;
     a->hand = 0;
     a->bend = 0.0f;
-    a->nx_stroke = a->nx_range = a->nx_string = -1; a->nx_legato = a->nx_ghost = 0; a->nx_choke_ms = -1.0f;
+    a->nx_stroke = a->nx_range = a->nx_string = -1; a->nx_legato = 0; a->nx_choke_ms = -1.0f;
+    a->pn_mute = 0.0f; a->pn_ghost = 0; a->pn_used = 0; a->pn_from = -1;
+    a->group_mask = 0;
+    memset(a->has_ov, 0, sizeof(a->has_ov));
     a->last_string = -1; a->string_bend = 0.0f;
     a->vib_phase = 0.0f;
-    memset(a->nderived, 0, sizeof(a->nderived));
-    for (int i = 0; i < 128; i++) a->lifted[i] = -1;
-    for (int i = 0; i < HATCHET_STYLES; i++) kStyleOpts[i] = kStyles[i].name;
     a->module_dir[0] = '\0';
     if (module_dir) strncpy(a->module_dir, module_dir, sizeof(a->module_dir) - 1);
 
@@ -1007,8 +905,8 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
         st->z_mute       = st->zones.find("Articulation_Mute");
         st->z_dead       = st->zones.find("Dead");
         st->choke_at     = 0;
-        st->rule_mute = st->rule_dead = 0.0f;
-        st->ev_mute = st->ev_dead = 0.0f; st->ev_chord = 0; st->derived_of = -1; st->ev_choke_ms = -1.0f;
+        st->note_mute = st->note_dead = 0.0f;
+        st->ev_mute = st->ev_dead = 0.0f; st->drone = 0; st->ev_choke_ms = -1.0f;
         st->ev_active = 0; st->nkeys = 0; st->onset = 0; st->ev_release_pending = 0;
         st->note = -1;
         st->age = 0;
@@ -1055,26 +953,41 @@ static void v2_destroy_instance(void *instance) {
 }
 
 static void protocol_cc(hatchet_t *a, int cc, int v) {
+    float f = (float)v / 127.0f;                       /* 0..1 */
+    int hi = v >= 64;
     switch (cc) {
-        case CC_STYLE:       if (v < HATCHET_STYLES) set_value(a, param_index("style"), (float)v); break;
-        case CC_NEXT_STROKE: a->nx_stroke = v == 0 ? -1 : (v >= 64 ? 1 : 0); break;
+        case CC_NEXT_STROKE: a->nx_stroke = v == 0 ? -1 : (hi ? 1 : 0); break;
         case CC_MUTE_DEPTH:
-            set_value(a, param_index("mute"), v > 0 ? 1.0f : 0.0f);
-            if (v > 0) set_value(a, param_index("mute_dep"), (float)v * 100.0f / 127.0f);
+            set_override(a, param_index("mute"), v > 0 ? 1.0f : 0.0f);
+            if (v > 0) set_override(a, param_index("mute_dep"), f * 100.0f);
             break;
-        case CC_DEAD:        set_value(a, param_index("dead"), v >= 64 ? 1.0f : 0.0f); break;
+        case CC_DEAD:        set_override(a, param_index("dead"), hi); break;
         case CC_NEXT_CHOKE:  a->nx_choke_ms = (float)v * 2.0f; break;
-        case CC_STRUM_SPEED: set_value(a, param_index("strum_spd"), (float)v * 100.0f / 127.0f); break;
+        case CC_STRUM_SPEED: set_override(a, param_index("strum_spd"), f * 100.0f); break;
         case CC_NEXT_RANGE:  a->nx_range = v < 43 ? 0 : (v < 85 ? 1 : 2); break;
         case CC_NEXT_STRING: a->nx_string = (v >= 1 && v <= 6) ? v - 1 : -1; break;
-        case CC_NEXT_LEGATO: a->nx_legato = v >= 64; break;
-        case CC_VIBRATO:     set_value(a, param_index("vib"), (float)v * 100.0f / 127.0f); break;
+        case CC_NEXT_LEGATO: a->nx_legato = hi; break;
+        case CC_VIBRATO:     set_override(a, param_index("vib"), f * 100.0f); break;
         case CC_STRING_BEND: {
             float range = val(a, "pw_range");
             a->string_bend = range > 0.0f ? ((float)v - 64.0f) / 63.0f : 0.0f;   /* +-1 = the bend range */
             break;
         }
-        case CC_NEXT_GHOST:  a->nx_ghost = v >= 64; break;
+        case CC_NEXT_GHOST:  a->pn_ghost = hi; a->pn_used = 0; break;
+        case CC_NOTE_MUTE:   a->pn_mute = f; a->pn_used = 0; break;
+        case CC_LEGATO_FROM: a->pn_from = v; break;
+        case CC_DRONES:      set_override(a, param_index("drones"), hi); break;
+        case CC_ROLL:        set_override(a, param_index("roll"), f * 150.0f); break;
+        case CC_RING:        set_override(a, param_index("ring"), f * 100.0f); break;
+        case CC_VIB_RATE:    set_override(a, param_index("vib_rate"), 2.0f + f * 7.0f); break;
+        case CC_VIB_DELAY:   set_override(a, param_index("vib_dly"), f * 1000.0f); break;
+        case CC_POSITION:    set_override(a, param_index("position"), hi); break;
+        case CC_STRUM_RANGE: set_override(a, param_index("strum_rng"), v < 43 ? 0 : (v < 85 ? 1 : 2)); break;
+        case CC_UP_RANGE:    set_override(a, param_index("up_rng"), hi); break;
+        case CC_LEGATO:      set_override(a, param_index("legato"), hi); break;
+        case CC_HAND_POS:    set_override(a, param_index("handpos"), hi); break;
+        case CC_STRUM:       set_override(a, param_index("strum"), hi); break;
+        case CC_CLEAR_FEEL:  clear_overrides(a); break;
     }
 }
 
@@ -1113,7 +1026,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                         if (a->s[s].sustained) string_release(&a->s[s]);
             } else if (d1 == 123 || d1 == 120) {
                 all_notes_off(a);
-            } else if (d1 >= 20 && d1 <= 31) {
+            } else if ((d1 >= 21 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
                 protocol_cc(a, d1, d2);
             }
             break;
@@ -1175,33 +1088,38 @@ static int v2_get_error(void *instance, char *buf, int buf_len) {
     return 0;
 }
 
-/* Auto vibrato: a single held note — a lead line, not a chord — starts to
- * waver after Vib Delay, the way a held lead note is shaken. Written through
- * that string's own pitch-wheel zone, on top of the real wheel. */
+/* Auto vibrato: a held lead note — one string fretted, or two (a double-stop
+ * or a harmonized line), never a chord — starts to waver after Vib Delay, the
+ * way a held lead note is shaken. Written through each string's own
+ * pitch-wheel zone, on top of the real wheel. Drones are not fretted. */
 static void apply_vibrato(hatchet_t *a, int frames) {
     float depth = val(a, "vib") / 100.0f * 0.5f;          /* semitones at 100% */
     float range = val(a, "pw_range");
-    int held = -1, n = 0;
-    for (int s = 0; s < HATCHET_STRINGS; s++)          /* played notes only; a harmony rides along */
-        if (a->s[s].nkeys > 0 && !a->s[s].sustained && a->s[s].derived_of < 0) { held = s; n++; }
+    int lead_mask = 0, n = 0; uint64_t onset = 0;
+    for (int s = 0; s < HATCHET_STRINGS; s++) {
+        const hatchet_string_t *st = &a->s[s];
+        if (st->nkeys > 0 && !st->sustained && !st->drone) {
+            lead_mask |= 1 << s; n++;
+            if (st->onset > onset) onset = st->onset;
+        }
+    }
+    if (n > 2) lead_mask = 0;
+    /* The pitch wheel is a finger pushing a string. By default it bends what
+     * was picked last — one string, or the two of a double-stop — the way a
+     * guitarist bends a note while the chord around it rings on, not every
+     * string at once like a keyboard's wheel. */
+    int bend_mask = (__builtin_popcount(a->group_mask) <= 2 ? a->group_mask : 0)
+                    | (a->last_string >= 0 ? 1 << a->last_string : 0);
     a->vib_phase += 6.2831853f * val(a, "vib_rate") * (float)frames / (float)MOVE_SAMPLE_RATE;
     if (a->vib_phase > 6.2831853f) a->vib_phase -= 6.2831853f;
+    float age_ms = (float)(a->now - onset) * 1000.0f / (float)MOVE_SAMPLE_RATE - val(a, "vib_dly");
+    float ramp = clampf(age_ms / 250.0f, 0.0f, 1.0f);
     for (int s = 0; s < HATCHET_STRINGS; s++) {
         hatchet_string_t *st = &a->s[s];
-        /* The pitch wheel is a finger pushing a string. By default it bends the
-         * string picked last (and any harmony riding with it), the way a
-         * guitarist bends one note while the chord around it rings on — not
-         * every string at once like a keyboard's wheel. */
-        int bent = (int)val(a, "bend_to") == 1 || s == a->last_string
-                   || (a->last_string >= 0 && st->derived_of >= 0 && st->derived_of == a->s[a->last_string].note);
-        float w = bent ? a->bend : 0.0f;
-        if (s == a->last_string) w += a->string_bend;
-        int lead = n == 1 && (s == held || (st->derived_of >= 0 && st->derived_of == a->s[held].note));
-        if (lead && depth > 0.0f && range > 0.0f && !st->ev_active) {
-            float age_ms = (float)(a->now - a->s[held].onset) * 1000.0f / (float)MOVE_SAMPLE_RATE - val(a, "vib_dly");
-            float ramp = clampf(age_ms / 250.0f, 0.0f, 1.0f);
+        int bent = (int)val(a, "bend_to") == 1 || (bend_mask & (1 << s));
+        float w = bent ? a->bend + a->string_bend : 0.0f;
+        if ((lead_mask & (1 << s)) && depth > 0.0f && range > 0.0f && !st->ev_active)
             w += ramp * depth / range * sinf(a->vib_phase);
-        }
         if (st->z_pitchwheel) *st->z_pitchwheel = (FAUSTFLOAT)w;
     }
 }

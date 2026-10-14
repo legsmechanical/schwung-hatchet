@@ -28,6 +28,9 @@
  *   M m   power-chord hit on the low strings: M open accent, m palm-muted chug
  *   x     dead-note strum (fret-hand muted)   b     the chord's lowest note alone
  *   1-6   pick one chord tone, lowest = 1 (arpeggios; tones ring on)
+ *   T t   top-3-string "chank", down          Y y   ... up (funk 9th grips)
+ *   ! @ # $   one chord tone (1-4), short and palm-muted (single-note lines)
+ *   /     slide in: the top-3 grip a fret below; the next hit slides up into it
  *   -     stop everything (a choke / rest)    .     let it ring
  *
  * Lowercase hits are the WEAK ones that Intensity thins out.
@@ -138,6 +141,8 @@ static const struct { const char *name, *set; } kStyles[] = {
     {"Motown",         "stroke=3 strum_spd=85 strum_rng=2 choke=70 choke_on=1 position=1 lift=1"},
     {"Chicken Scratch","stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=75 choke=50 position=1 lift=1"},
     {"Funk",           "stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=70 choke=45 position=1 lift=1"},
+    {"Afrobeat",       "stroke=3 strum_spd=95 strum_rng=2 ghost=1 ghost_vel=60 choke=40 position=1 lift=1 mute_dep=45"},
+    {"Minneapolis",    "stroke=3 strum_spd=85 strum_rng=2 ghost=1 ghost_vel=65 choke=55 choke_on=1 position=1 lift=1"},
     /* hard rock */
     {"Hard Rock",      "stroke=0 strum_spd=70 voicing=2 voice_split=55 ring=35 vib=25 vib_rate=6"},
     {"Arena",          "stroke=2 strum_spd=50 voicing=2 voice_split=55 ring=60 vib=30"},
@@ -149,7 +154,7 @@ static const struct { const char *name, *set; } kStyles[] = {
 enum { S_NATURAL = 0, S_LITERAL, S_PUNK, S_HARDCORE, S_POPPUNK, S_ANGULAR, S_ATMOS, S_MOTORIK,
        S_NEWWAVE, S_SKANK, S_NERVOUS, S_GOTH, S_ETHEREAL, S_JANGLE,
        S_GARAGE, S_LOUDQUIET, S_SHOEGAZE, S_NWOBHM, S_DOOM, S_SPEED, S_THRASH, S_STAX,
-       S_MOTOWN, S_CHICKEN, S_FUNK, S_HARDROCK, S_ARENA, S_GLAM, S_SHRED, S_CUSTOM };
+       S_MOTOWN, S_CHICKEN, S_FUNK, S_AFROBEAT, S_MPLS, S_HARDROCK, S_ARENA, S_GLAM, S_SHRED, S_CUSTOM };
 
 /* The style list before 2026-10-14's additions: old saved states index it. */
 static const char *kOldStyles[] = {"Natural", "Literal", "Punk", "Hardcore", "Pop-Punk", "Angular", "Atmospheric",
@@ -372,6 +377,7 @@ typedef struct {
     int      group_active; uint64_t group_start;
     int      next_up;
     uint64_t idle_since;
+    int      slide_from;                      /* the last pattern hit was a '/': the next slides from it */
     /* the feel the style sends HATCHET, and what is still to send */
     int      feel[16];
     uint32_t feel_dirty;
@@ -683,6 +689,32 @@ static void play_token(player_t *p, out_t *o, char t, int64_t step) {
     }
     sort_notes(c, n);
 
+    /* muted single notes (shifted digits): one chord tone, short and palm-muted,
+     * the line before it stopped — JB and Nile single-note figures */
+    const char *mutedTones = "!@#$%^";
+    if (t && strchr(mutedTones, t)) {
+        int k = (int)(strchr(mutedTones, t) - mutedTones);
+        int note = c[k % n] + 12 * (k / n);
+        release_all(p, o);
+        p->slide_from = 0;
+        cc(p, o, CC_NEXT_STROKE, (step & 1) ? 127 : 1);
+        cc(p, o, CC_NOTE_MUTE, mute_cc(p));
+        sound_on(p, o, note, vel_of(p, (step % 4 == 0) ? 104 : 92));
+        return;
+    }
+    /* slide in: the top-3 grip a fret below, picked; the next hit slides up
+     * into the chord on the same strings (fretted, not picked) */
+    if (t == '/') {
+        int lo = n > 3 ? n - 3 : 0;
+        release_all(p, o);
+        cc(p, o, CC_NEXT_STROKE, 1);
+        cc(p, o, CC_NEXT_RANGE, RANGE_HIGH);
+        cc(p, o, CC_NOTE_MUTE, 0);
+        for (int i = lo; i < n; i++) sound_on(p, o, c[i] - 1, vel_of(p, 100));
+        p->slide_from = 1;
+        return;
+    }
+
     if (t >= '1' && t <= '6') {                      /* arpeggio: one chord tone, the others ring on */
         int k = t - '1';
         int note = c[k % n] + 12 * (k / n);
@@ -700,15 +732,36 @@ static void play_token(player_t *p, out_t *o, char t, int64_t step) {
         return;
     }
 
-    int up = (t == 'U' || t == 'u' || t == 'K' || t == 'k');
+    int up = (t == 'U' || t == 'u' || t == 'K' || t == 'k' || t == 'Y' || t == 'y');
     int lo = 0, hi = n;                              /* which chord notes this hit takes */
     int range = -1, muted = verse, ghost = 0, base = weak ? 88 : 116;
     switch (t) {
         case 'H': case 'h': case 'K': case 'k': range = RANGE_HIGH; if (n > 4) lo = n - 4; break;
+        case 'T': case 't': case 'Y': case 'y': range = RANGE_HIGH; if (n > 3) lo = n - 3; muted = 0; break;   /* the top-3 "chank" */
         case 'M': range = RANGE_LOW; if (n > 3) hi = 3; muted = 0; base = 120; break;
         case 'm': range = RANGE_LOW; if (n > 3) hi = 3; muted = 1; base = 100; break;
         case 'x': ghost = 1; muted = 0; base = 70; break;
         default: break;
+    }
+    if (p->slide_from) {
+        /* arriving from '/': each note whose fret-below is still sounding is
+         * slid into on its string (CC 103); the rest are picked. The old notes
+         * are let go after — HATCHET holds that release until the slide. */
+        p->slide_from = 0;
+        int slid[MAX_NOTES], ns = 0;
+        cc(p, o, CC_NEXT_STROKE, up ? 127 : 1);
+        if (range >= 0) cc(p, o, CC_NEXT_RANGE, range);
+        cc(p, o, CC_NOTE_MUTE, 0);
+        for (int i = lo; i < hi; i++) {
+            if (c[i] - 1 >= 0 && p->ref[c[i] - 1] > 0) { cc(p, o, CC_LEGATO_FROM, c[i] - 1); slid[ns++] = c[i] - 1; }
+            sound_on(p, o, c[i], vel_of(p, base));
+        }
+        for (int i = 0; i < ns; i++) release_note(p, o, slid[i]);
+        for (int k = 0; k < 128; k++) {                /* anything else from before stops */
+            int keep = 0; for (int i = lo; i < hi; i++) if (c[i] == k) keep = 1;
+            if (!keep && p->ref[k] > 0) release_note(p, o, k);
+        }
+        return;
     }
     release_all(p, o);
     cc(p, o, CC_NEXT_STROKE, up ? 127 : 1);

@@ -11,6 +11,9 @@ main figure, B busier, C sparser, D a break. Shown as "1A Gallop". Steps are
   M m   power-chord hit on the low strings: M open accent, m palm-muted chug
   x     dead-note strum (fret-hand muted)   b     the chord's lowest note alone
   1-6   pick one chord tone, lowest = 1 (arpeggios; tones ring on)
+  T t   top-3-string "chank", down          Y y   ... up (funk 9th grips)
+  ! @ # $   one chord tone (1-4), short and palm-muted (single-note lines)
+  /     slide in: the top-3 grip a fret below; the next hit slides up into it
   -     stop everything (a choke / rest)    .     let it ring
 
 Spaces are for reading and are removed. swing > 0 swings the off-16ths;
@@ -136,11 +139,23 @@ LIB = {
   ("Scratch",  [("A", "xxxH xxkH xxxH xxkx"), ("B", "xxxH xxkH xxHH xxkx"), ("C", "x.xH x.kH x.xH x.kx")], 0),
   ("JB 16ths", [("A", "H.kx H.kx H.kx H.kx"), ("B", "Hxkx HxkH xkHx kxkx"), ("C", "H... H.k. H... H.k.")], 0),
   ("One Chop", [("A", "H-.. .... H-.. ...."), ("B", "H-.. ..H- H-.. ...."), ("C", "H--- ---- ---- ----")], 0),
+  ("9th Chank", [("A", "/T.. xxT. /T.. xxt."), ("B", "/Ttt xTxt /Ttt xTx."), ("C", "/T.. .... /T.. ....")], 0),
  ],
  "Funk": [
   ("Disco 16ths",   [("A", "HkHk HkHk HkHk HkHk"), ("B", "Hkxk HkHk xkHk Hkxk"), ("C", "H.Hk .kH. Hk.k H.Hk")], 0),
   ("Muted Funk",    [("A", "xHxk xHxk xHxk xHxk"), ("B", "xxHk xxHk xxHk xHHk"), ("C", "x.H. x.H. x.H. x.H.")], 0),
   ("Stabs & Space", [("A", "H-.. ..H- .... H-.."), ("B", "H-.H -.H- .H-. H-.."), ("C", "H--- .... ..H- ....")], 0),
+  ("Single-Note Line", [("A", "!.!@ .#!. !.!@ .$#."), ("B", "!!@! .#!@ !!@! #$#@"), ("C", "!... !.@. !... #...")], 0),
+ ],
+ "Afrobeat": [
+  ("Interlocking 16ths", [("A", "T.yT .yT. T.yT .yT."), ("B", "TtyT tyTt TtyT tyT."), ("C", "T..T ..T. T..T ..T.")], 0),
+  ("Muted Ostinato",     [("A", "!.@# .@!. !.@# .@#$"), ("B", "!@#@ !@#@ !@#@ !@#$"), ("C", "!..@ ..#. !..@ ..#.")], 0),
+  ("Chank & Space",      [("A", "..T- ..T- .T-. ..T-"), ("B", "..Tt ..T- .TtT ..T-"), ("C", "..T- .... ..T- ....")], 0),
+ ],
+ "Minneapolis": [
+  ("Muted 16ths & Stabs", [("A", "xxxx T-xx xxxx T-x."), ("B", "xxTx T-xx xxTx T-xT"), ("C", "x.x. T-.. x.x. T-..")], 0),
+  ("Slide Stabs",         [("A", "/T-. .... /T-. ..T-"), ("B", "/T-. ..T- /T-. /T-."), ("C", "/T-. .... .... ....")], 0),
+  ("Up-Chank",            [("A", "..y- ..y- ..y- yTy-"), ("B", ".yy- ..y- .yy- ..yT"), ("C", "..y- .... ..y- ....")], 0),
  ],
  "Hard Rock": [
   ("Riff with Rests", [("A", "D..- D.D- ..D. ..D-"), ("B", "D..- D.D- ..D. D.D-"), ("C", "D... D.D- .... ....")], 0),
@@ -183,7 +198,8 @@ LEGACY = [
 ]
 
 def c(s): return '"' + s.replace('"', '\\"') + '"'
-TOKENS = set("DdUuHhKkMmxb123456-.")
+TOKENS = set("DdUuHhKkMmxb123456-.TtYy!@#$/")
+HITS = set("TtYyHhKkDdUu")
 out, names = [], set()
 for style, grooves in LIB.items():
     for g, (gname, vars_, swing) in enumerate(grooves, 1):
@@ -192,6 +208,8 @@ for style, grooves in LIB.items():
             assert len(st) in (16, 32), (style, gname, letter, len(st))
             assert set(st) <= TOKENS, (style, gname, letter, set(st) - TOKENS)
             assert st.strip(".-"), (style, gname, letter)
+            for i, ch in enumerate(st):      # a slide-in must land on a hit the next step
+                if ch == "/": assert st[(i + 1) % len(st)] in HITS, (style, gname, letter, "slide lands on", st[(i + 1) % len(st)])
             name = "%d%s %s" % (g, letter, gname)
             assert (style, name) not in names; names.add((style, name))
             out.append((name, st, style, swing))

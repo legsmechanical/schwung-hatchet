@@ -1,0 +1,228 @@
+{
+  "id": "hatchet-amp",
+  "name": "HATCHET AMP",
+  "abbrev": "HAMP",
+  "version": "0.1.0",
+  "description": "A lightweight guitar amp and speaker cabinet: five voices from clean to metal, a tone stack, presence, three cabinets, and Width that keeps the low end in the middle. Built for HATCHET; plays any guitar.",
+  "author": "legsmechanical",
+  "license": "MIT",
+  "dsp": "dsp.so",
+  "api_version": 2,
+  "capabilities": {
+    "chainable": true,
+    "component_type": "audio_fx",
+    "audio_in": true,
+    "chain_params": [
+      {
+        "key": "voice",
+        "name": "Voice",
+        "type": "enum",
+        "options": [
+          "Clean",
+          "Crunch",
+          "Lead",
+          "Metal Rhythm",
+          "Metal Lead"
+        ],
+        "default": "Crunch"
+      },
+      {
+        "key": "gain",
+        "name": "Gain",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "bass",
+        "name": "Bass",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "mid",
+        "name": "Mid",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "treble",
+        "name": "Treble",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "presence",
+        "name": "Presence",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "cab",
+        "name": "Cab",
+        "type": "enum",
+        "options": [
+          "1x12 Open",
+          "2x12 Alnico",
+          "4x12 Closed",
+          "None"
+        ],
+        "default": "4x12 Closed"
+      },
+      {
+        "key": "level",
+        "name": "Level",
+        "type": "int",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "step": 1,
+        "unit": "dB"
+      },
+      {
+        "key": "width",
+        "name": "Width",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "step": 1,
+        "unit": "%"
+      }
+    ],
+    "ui_hierarchy": {
+      "modes": null,
+      "levels": {
+        "root": {
+          "label": "HATCHET AMP",
+          "params": [
+            {
+              "key": "voice",
+              "name": "Voice",
+              "type": "enum",
+              "options": [
+                "Clean",
+                "Crunch",
+                "Lead",
+                "Metal Rhythm",
+                "Metal Lead"
+              ],
+              "default": "Crunch"
+            },
+            {
+              "key": "gain",
+              "name": "Gain",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "bass",
+              "name": "Bass",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "mid",
+              "name": "Mid",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "treble",
+              "name": "Treble",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "presence",
+              "name": "Presence",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "cab",
+              "name": "Cab",
+              "type": "enum",
+              "options": [
+                "1x12 Open",
+                "2x12 Alnico",
+                "4x12 Closed",
+                "None"
+              ],
+              "default": "4x12 Closed"
+            },
+            {
+              "key": "level",
+              "name": "Level",
+              "type": "int",
+              "min": -24,
+              "max": 12,
+              "default": 0,
+              "step": 1,
+              "unit": "dB"
+            },
+            {
+              "key": "width",
+              "name": "Width",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            }
+          ],
+          "knobs": [
+            "voice",
+            "gain",
+            "bass",
+            "mid",
+            "treble",
+            "presence",
+            "cab",
+            "level"
+          ]
+        }
+      }
+    }
+  }
+}

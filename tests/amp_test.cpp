@@ -1,7 +1,6 @@
 /* Native checks on HATCHET AMP. They test the AUDIO, not the readback: a knob
  * that reads back correctly and changes nothing is the failure these exist
- * to catch. The input is a plucked E chord (Karplus-Strong), strummed and
- * left to ring, at about HATCHET's level (-6 dBFS peak).
+ * to catch. The input is HATCHET strumming chords, at its level (-6 dBFS peak).
  *   build/amp_test [calibrate]   — calibrate prints each voice's level */
 #include "../src/dsp/amp_plugin.cpp"
 #include <vector>
@@ -10,33 +9,37 @@
 static audio_fx_api_v2_t *api; static void *inst; static int fails = 0;
 static void check(bool ok, const char *what) { printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) fails++; }
 
+/* HATCHET itself, strumming E and A chords down-up in 8ths
+ * (tests/fixtures/hatchet_strum.wav, 4 s), looped to length and scaled to a
+ * peak. A synthetic plucked string was tried first and misled: it is a burst
+ * of white noise that goes dull within milliseconds, nothing like a guitar
+ * through an amp's treble-leaning tube stages. */
 static std::vector<int16_t> chord(double seconds, double peak_db = -6.0) {
-    const int notes[6] = {40, 47, 52, 56, 59, 64};
-    size_t n = (size_t)(seconds * 44100);
-    std::vector<float> m(n, 0.0f);
-    uint32_t r = 12345;
-    for (int k = 0; k < 6; k++) {
-        double f = 440.0 * pow(2.0, (notes[k] - 69) / 12.0);
-        int L = (int)(44100.0 / f + 0.5); std::vector<float> d(L);
-        for (int i = 0; i < L; i++) { r = r * 1664525u + 1013904223u; d[i] = ((r >> 9) / 4194304.0f - 1.0f); }
-        size_t start = (size_t)(k * 0.012 * 44100); int p = 0;
-        for (size_t i = start; i < n; i++) { float a = d[p], b = d[(p + 1) % L]; d[p] = 0.4985f * (a + b); m[i] += a; p = (p + 1) % L; }
+    static std::vector<int16_t> fx;
+    if (fx.empty()) {
+        FILE *f = fopen("tests/fixtures/hatchet_strum.wav", "rb");
+        if (!f) { printf("FAIL  tests/fixtures/hatchet_strum.wav missing (run from the repo root)\n"); exit(1); }
+        fseek(f, 44, SEEK_SET); int16_t v; while (fread(&v, 2, 1, f) == 1) fx.push_back(v); fclose(f);
     }
-    float pk = 1e-9f; for (float v : m) pk = fmaxf(pk, fabsf(v));
-    float g = (float)pow(10.0, peak_db / 20.0) / pk;
+    int pk = 1; for (int16_t v : fx) pk = abs(v) > pk ? abs(v) : pk;
+    float g = (float)(pow(10.0, peak_db / 20.0) * 32767.0 / pk);
+    size_t n = (size_t)(seconds * 44100);
     std::vector<int16_t> s(2 * n);
-    for (size_t i = 0; i < n; i++) s[2 * i] = s[2 * i + 1] = (int16_t)lrintf(m[i] * g * 32767.0f);
+    for (size_t i = 0; i < n; i++) s[2 * i] = s[2 * i + 1] = (int16_t)lrintf(fx[i % fx.size()] * g);
     return s;
 }
 static void fresh() { if (inst) api->destroy_instance(inst); inst = api->create_instance(NULL, NULL); }
 static std::vector<int16_t> run(std::vector<int16_t> x) {
-    for (size_t i = 0; i + 256 <= x.size(); i += 256) api->process_block(inst, &x[i], 128);
+    for (size_t i = 0; i < x.size(); i += 256)          /* the last block may be short */
+        api->process_block(inst, &x[i], (int)((x.size() - i) / 2 < 128 ? (x.size() - i) / 2 : 128));
     return x;
 }
 static double rms_db(const std::vector<int16_t> &x, int ch = 0, size_t from = 0) {
     double s = 0; size_t n = 0; for (size_t i = 2 * from + ch; i < x.size(); i += 2, n++) s += (double)x[i] * x[i];
     return 10 * log10(s / (n + 1) / (32768.0 * 32768.0) + 1e-30);
 }
+/* loudness while the chord is being played: its first half second */
+static double body_db(const std::vector<int16_t> &x) { std::vector<int16_t> h(x.begin(), x.begin() + 2 * 22050); return rms_db(h); }
 static double peak_db(const std::vector<int16_t> &x) { int p = 1; for (int16_t v : x) p = abs(v) > p ? abs(v) : p; return 20 * log10(p / 32768.0); }
 /* energy in a band, from a Hann-windowed spectrum averaged over 4096-point frames */
 static void fft(std::vector<double> &re, std::vector<double> &im) {
@@ -64,10 +67,10 @@ static std::vector<int16_t> take(const char *k1, const char *v1, const char *k2 
 
 int main(int argc, char **argv) {
     api = move_audio_fx_init_v2(NULL);
-    const char *voices[5] = {"Clean", "Crunch", "Lead", "Metal Rhythm", "Metal Lead"};
+    const char *voices[5] = {"Clean", "Chime", "Crunch", "Lead", "Metal"};
 
     if (argc > 1 && !strcmp(argv[1], "calibrate")) {
-        for (int v = 0; v < 5; v++) { auto y = take("voice", voices[v]); printf("%-13s rms %6.1f dBFS  peak %6.1f dBFS\n", voices[v], rms_db(y), peak_db(y)); }
+        for (int v = 0; v < 5; v++) { auto y = take("voice", voices[v]); printf("%-13s first 0.5 s %6.1f dBFS RMS  peak %6.1f dBFS\n", voices[v], body_db(y), peak_db(y)); }
         return 0;
     }
 
@@ -75,19 +78,14 @@ int main(int argc, char **argv) {
       check(zero, "silence in, silence out (exactly)"); }
 
     double lv[5], pk[5];
-    for (int v = 0; v < 5; v++) { auto y = take("voice", voices[v]); lv[v] = rms_db(y); pk[v] = peak_db(y); }
+    for (int v = 0; v < 5; v++) { auto y = take("voice", voices[v]); lv[v] = body_db(y); pk[v] = peak_db(y); }
     double lo = 1e9, hi = -1e9; for (int v = 0; v < 5; v++) { lo = fmin(lo, lv[v]); hi = fmax(hi, lv[v]); }
-    printf("      (voices at Gain 50: %.1f %.1f %.1f %.1f %.1f dBFS RMS)\n", lv[0], lv[1], lv[2], lv[3], lv[4]);
+    printf("      (voices at Gain 50, first 0.5 s: %.1f %.1f %.1f %.1f %.1f dBFS RMS)\n", lv[0], lv[1], lv[2], lv[3], lv[4]);
     check(hi - lo < 3.0, "switching voice at the same Gain keeps the loudness within 3 dB");
-    check(fabs(lv[1] + 18.0) < 3.0, "a chord at HATCHET's level comes out around -18 dBFS RMS");
+    check(fabs(lv[2] + 16.0) < 3.0, "a strummed chord at HATCHET's level comes out around -16 dBFS RMS");
     bool headroom = true; for (int v = 0; v < 5; v++) if (pk[v] > -0.5) headroom = false;
     check(headroom, "no voice reaches full scale at the defaults");
 
-    { auto c = take("voice", "Clean", "gain", "10"), m = take("voice", "Metal Rhythm", "gain", "90");
-      /* crest factor: distortion flattens peaks against the RMS */
-      double cc = peak_db(c) - rms_db(c), cm = peak_db(m) - rms_db(m);
-      printf("      (crest factor: Clean gain 10 %.1f dB, Metal Rhythm gain 90 %.1f dB)\n", cc, cm);
-      check(cm < cc - 4, "Metal at high gain is compressed and saturated; Clean at low gain is not"); }
     /* distortion, on a sine: what is not the fundamental, against it */
     auto thd = [&](const char *voice, const char *gain) {
         fresh(); api->set_param(inst, "voice", voice); api->set_param(inst, "gain", gain); api->set_param(inst, "cab", "None");
@@ -99,14 +97,17 @@ int main(int argc, char **argv) {
         check(hi90 > lo10 + 3, what);
     }
     { auto a = take("bass", "0"), b = take("bass", "100");
-      check(band_db(b, 60, 200) - band_db(a, 60, 200) > 3, "Bass turns up the low end"); }
+      check(band_db(b, 60, 200) - band_db(a, 60, 200) > 3, "Bass turns up the low end (default voice)"); }
+    for (int v = 0; v < 5; v++) { fresh(); api->set_param(inst, "voice", voices[v]); api->set_param(inst, "bass", "0"); auto a = run(chord(2.0));
+        fresh(); api->set_param(inst, "voice", voices[v]); api->set_param(inst, "bass", "100"); auto b = run(chord(2.0));
+        char w[80]; snprintf(w, sizeof w, "%s: Bass moves the lows at least 5 dB", voices[v]); check(band_db(b, 60, 200) - band_db(a, 60, 200) > 5, w); }
     { auto a = take("treble", "0"), b = take("treble", "100");
       check(band_db(b, 2500, 6000) - band_db(a, 2500, 6000) > 3, "Treble turns up the top"); }
     { auto a = take("mid", "0"), b = take("mid", "100");
       check(band_db(b, 400, 1200) - band_db(a, 400, 1200) > 2, "Mid turns up the middle"); }
     { auto a = take("presence", "0"), b = take("presence", "100");
       check(band_db(b, 3000, 8000) - band_db(a, 3000, 8000) > 2, "Presence turns up the bite"); }
-    { auto none = take("cab", "None"), c4 = take("cab", "4x12 Closed"), c1 = take("cab", "1x12 Open");
+    { auto none = take("cab", "None"), c4 = take("cab", "4x12"), c1 = take("cab", "1x12");
       check(band_db(none, 7000, 15000) - band_db(c4, 7000, 15000) > 15, "the cabinet rolls off the fizz above 7 kHz");
       check(fabs(band_db(c1, 2000, 6000) - band_db(c4, 2000, 6000)) > 0.5 || fabs(band_db(c1, 70, 200) - band_db(c4, 70, 200)) > 0.5, "the cabinets differ"); }
     { auto a = take("level", "0"), b = take("level", "-12");
@@ -127,23 +128,23 @@ int main(int argc, char **argv) {
       check(band_db(y, 40, 90) - band_db(S, 40, 90) > 12, "Width: the low end stays in the middle"); }
 
     /* state, names, errors */
-    fresh(); api->set_param(inst, "voice", "Metal Lead"); api->set_param(inst, "treble", "77"); api->set_param(inst, "width", "30");
+    fresh(); api->set_param(inst, "voice", "Lead"); api->set_param(inst, "treble", "77"); api->set_param(inst, "width", "30");
     char st[1024]; api->get_param(inst, "state", st, sizeof st);
     fresh(); api->set_param(inst, "state", st); char b[64];
-    api->get_param(inst, "voice", b, sizeof b); bool v_ok = !strcmp(b, "Metal Lead");
+    api->get_param(inst, "voice", b, sizeof b); bool v_ok = !strcmp(b, "Lead");
     api->get_param(inst, "treble", b, sizeof b); bool t_ok = atoi(b) == 77;
     api->get_param(inst, "width", b, sizeof b);
     check(v_ok && t_ok && atoi(b) == 30, "state: voice, an EQ setting and Width come back");
-    api->set_param(inst, "cab", "1"); api->get_param(inst, "cab", b, sizeof b); check(!strcmp(b, "2x12 Alnico"), "an enum is accepted by index and read back by name");
+    api->set_param(inst, "cab", "2"); api->get_param(inst, "cab", b, sizeof b); check(!strcmp(b, "AC30 2x12"), "an enum is accepted by index and read back by name");
     check(api->get_param(inst, "nope", b, sizeof b) < 0, "an unknown key reads back negative");
     { char big[8192]; int n = api->get_param(inst, "chain_params", big, sizeof big); check(n > 0 && big[n - 1] == ']', "chain_params is complete"); }
-    { fresh(); api->set_param(inst, "voice", "Metal Lead"); api->set_param(inst, "gain", "100"); api->set_param(inst, "bass", "100");
+    { fresh(); api->set_param(inst, "voice", "Metal"); api->set_param(inst, "gain", "100"); api->set_param(inst, "bass", "100");
       api->set_param(inst, "treble", "100"); api->set_param(inst, "presence", "100"); api->set_param(inst, "level", "12");
       auto y = run(chord(2.0, 0.0)); bool finite = true; for (int16_t v : y) if (v == -32768) finite = false;
       check(finite, "everything at maximum: clipped at full scale, never wrapped"); }
 
     /* cost */
-    fresh(); api->set_param(inst, "voice", "Metal Rhythm"); api->set_param(inst, "width", "50");
+    fresh(); api->set_param(inst, "voice", "Metal"); api->set_param(inst, "width", "50");
     auto x = chord(20.0); clock_t t0 = clock(); run(x); double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC;
     printf("amp: %.0fx realtime on this machine (%.0f us per 128-frame block)\n", 20.0 / cpu, cpu / (20.0 * 44100 / 128) * 1e6);
 

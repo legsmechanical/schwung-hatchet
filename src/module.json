@@ -2,10 +2,10 @@
   "id": "hatchet-amp",
   "name": "HATCHET AMP",
   "abbrev": "HAMP",
-  "version": "0.1.0",
-  "description": "A lightweight guitar amp and speaker cabinet: five voices from clean to metal, a tone stack, presence, three cabinets, and Width that keeps the low end in the middle. Built for HATCHET; plays any guitar.",
+  "version": "0.2.0",
+  "description": "A light guitar amp and cabinet built from Guitarix's tube, tone-stack and cabinet models: Clean (Twin), Chime (AC30), Crunch (JCM800), Lead (Soldano), Metal (boosted high gain), each with its matched cabinet, plus Width that keeps the low end in the middle.",
   "author": "legsmechanical",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "dsp": "dsp.so",
   "api_version": 2,
   "capabilities": {
@@ -19,10 +19,10 @@
         "type": "enum",
         "options": [
           "Clean",
+          "Chime",
           "Crunch",
           "Lead",
-          "Metal Rhythm",
-          "Metal Lead"
+          "Metal"
         ],
         "default": "Crunch"
       },
@@ -81,12 +81,16 @@
         "name": "Cab",
         "type": "enum",
         "options": [
-          "1x12 Open",
-          "2x12 Alnico",
-          "4x12 Closed",
+          "Matched",
+          "Twin 2x12",
+          "AC30 2x12",
+          "4x12",
+          "Mesa 4x12",
+          "High Gain 4x12",
+          "1x12",
           "None"
         ],
-        "default": "4x12 Closed"
+        "default": "Matched"
       },
       {
         "key": "level",
@@ -121,10 +125,10 @@
               "type": "enum",
               "options": [
                 "Clean",
+                "Chime",
                 "Crunch",
                 "Lead",
-                "Metal Rhythm",
-                "Metal Lead"
+                "Metal"
               ],
               "default": "Crunch"
             },
@@ -183,12 +187,16 @@
               "name": "Cab",
               "type": "enum",
               "options": [
-                "1x12 Open",
-                "2x12 Alnico",
-                "4x12 Closed",
+                "Matched",
+                "Twin 2x12",
+                "AC30 2x12",
+                "4x12",
+                "Mesa 4x12",
+                "High Gain 4x12",
+                "1x12",
                 "None"
               ],
-              "default": "4x12 Closed"
+              "default": "Matched"
             },
             {
               "key": "level",

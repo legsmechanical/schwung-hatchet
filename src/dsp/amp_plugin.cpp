@@ -1,14 +1,17 @@
 /*
- * HATCHET AMP — a lightweight guitar amp and speaker cabinet for Schwung /
- * Move. An audio_fx, built to sit behind HATCHET (but any guitar works).
+ * HATCHET AMP — a light guitar amp and speaker cabinet for Schwung / Move. An
+ * audio_fx, built to sit behind HATCHET (but any guitar works).
  *
- * The amp is src/dsp/faust/amp_common.lib, compiled to C++ by
- * scripts/gen_dsp.sh and committed under generated/ — never hand-edited:
- *   pre   the gain stages, run here at TWICE the sample rate between two
- *         half-band filters, so the clipping aliases less;
- *   post  tone stack, power amp and cabinet, at the normal rate.
- * Then Width (width.h): a mono amp made stereo by Disperse, lifted from
- * Stereoid. At 0 the output is mono, as a single miked cabinet is.
+ * The amps are Guitarix's (https://guitarix.org; GPL-2.0-or-later): its
+ * triode and 6V6 models (table lookups, src/dsp/gx/valve.h), its tone-stack
+ * circuits and its cabinet impulse responses, arranged as five amps in
+ * src/dsp/faust/amp_*.dsp. Each is compiled to its own class by
+ * scripts/gen_dsp.sh (generated/, never hand-edited), and only the one in
+ * use runs — at TWICE the sample rate, between two half-band filters, so the
+ * tubes alias less. Then presence, the cabinet (a short impulse response,
+ * convolved directly), level, and Width (width.h): a mono amp made stereo by
+ * Disperse, lifted from Stereoid. At Width 0 the output is mono, as one miked
+ * cabinet is.
  *
  * Everything here runs on the audio callback: no allocation past
  * create_instance, no file I/O, no logging.
@@ -21,8 +24,14 @@
 #include <new>
 
 #include "faust_shim.h"
-#include "generated/dsp_amp_pre.hpp"
-#include "generated/dsp_amp_post.hpp"
+/* Guitarix marks its tables for a real-time memory section; nothing here needs it. */
+#define __rt_data
+#include "generated/dsp_amp_clean.hpp"
+#include "generated/dsp_amp_chime.hpp"
+#include "generated/dsp_amp_crunch.hpp"
+#include "generated/dsp_amp_lead.hpp"
+#include "generated/dsp_amp_metal.hpp"
+#include "gx/cab_irs.h"
 /* The host headers are C11; its layout checks are static_assert in C++. */
 #define _Static_assert static_assert
 #include "audio_fx_api_v2.h"
@@ -35,14 +44,25 @@
 /* ======================================================================== *
  *  Parameters
  * ======================================================================== */
-static const char *kVoiceOpts[] = {"Clean", "Crunch", "Lead", "Metal Rhythm", "Metal Lead"};
-static const char *kCabOpts[]   = {"1x12 Open", "2x12 Alnico", "4x12 Closed", "None"};
+/* Five amps for the genres HATCHET PLAYER plays:
+ *   Clean   a Twin             soul, new wave, clean indie and goth
+ *   Chime   an AC30 top boost  jangle, post-punk, new wave
+ *   Crunch  a JCM800           punk, hard rock, classic metal rhythm
+ *   Lead    a Soldano SLO      hard rock and metal leads
+ *   Metal   a boosted modern high-gain amp   NWOBHM chugs to speed metal */
+static const char *kVoiceOpts[] = {"Clean", "Chime", "Crunch", "Lead", "Metal"};
 #define N_VOICES 5
+/* Cab "Matched" is the voice's own: Twin, AC30, 4x12, Mesa, High Gain. */
+static const char *kCabOpts[] = {"Matched", "Twin 2x12", "AC30 2x12", "4x12", "Mesa 4x12", "High Gain 4x12", "1x12", "None"};
+#define N_CABS 8
+#define CAB_NONE 7
+static const int kMatchedCab[N_VOICES] = {0, 1, 2, 3, 4};      /* index into kCabIRs */
 
 /* Each voice's output trim, so that switching voice at the same Gain is a
  * change of character, not of loudness: measured with tests/amp_test's
- * plucked chord at Gain 50, the 4x12, flat EQ, to about -18 dBFS RMS. */
-static const float kVoiceTrimDb[N_VOICES] = {-2.2f, -10.3f, -8.6f, -11.3f, -11.8f};
+ * plucked chord at Gain 50, its matched cabinet, flat EQ, to about -18 dBFS
+ * RMS (scripts/test.sh calibrate). */
+static const float kVoiceTrimDb[N_VOICES] = {20.1f, -5.7f, -14.0f, -6.1f, 0.2f};
 
 enum Kind { K_ENUM, K_NUM };
 typedef struct {
@@ -51,13 +71,13 @@ typedef struct {
 } param_def_t;
 
 static const param_def_t PARAMS[] = {
-    {"voice",    "Voice",    "Voice",    K_ENUM,   0,   4,   1, NULL},
-    {"gain",     "Gain",     "Gain",     K_NUM,    0, 100,  50, "%"},
-    {"bass",     "Bass",     "Bass",     K_NUM,    0, 100,  50, "%"},
-    {"mid",      "Mid",      "Mid",      K_NUM,    0, 100,  50, "%"},
-    {"treble",   "Treble",   "Treble",   K_NUM,    0, 100,  50, "%"},
-    {"presence", "Presence", "Presence", K_NUM,    0, 100,  50, "%"},
-    {"cab",      "Cab",      "Cab",      K_ENUM,   0,   3,   2, NULL},
+    {"voice",    "Voice",    NULL,                    K_ENUM,   0,   4,   2, NULL},
+    {"gain",     "Gain",     "Gain",                  K_NUM,    0, 100,  50, "%"},
+    {"bass",     "Bass",     ".amp.tonestack.Bass",   K_NUM,    0, 100,  50, "%"},
+    {"mid",      "Mid",      ".amp.tonestack.Middle", K_NUM,    0, 100,  50, "%"},
+    {"treble",   "Treble",   ".amp.tonestack.Treble", K_NUM,    0, 100,  50, "%"},
+    {"presence", "Presence", NULL,                    K_NUM,    0, 100,  50, "%"},
+    {"cab",      "Cab",      NULL,                    K_ENUM,   0,   7,   0, NULL},
     {"level",    "Level",    NULL,       K_NUM,  -24,  12,   0, "dB"},
     {"width",    "Width",    NULL,       K_NUM,    0, 100,   0, "%"},
 };
@@ -65,7 +85,7 @@ static const param_def_t PARAMS[] = {
 
 static int enum_opts(const char *key, const char *const **opts) {
     if (!strcmp(key, "voice")) { *opts = kVoiceOpts; return N_VOICES; }
-    if (!strcmp(key, "cab"))   { *opts = kCabOpts;   return 4; }
+    if (!strcmp(key, "cab"))   { *opts = kCabOpts;   return N_CABS; }
     *opts = NULL; return 0;
 }
 static int pidx(const char *key) {
@@ -103,29 +123,83 @@ static inline float hb_run(halfband_t *f, float x) {
 /* ======================================================================== *
  *  Instance
  * ======================================================================== */
+/* The five amps, behind one interface. */
+static dsp *new_voice(int v) {
+    switch (v) {
+        case 0: return new (std::nothrow) DSP_Amp_clean();
+        case 1: return new (std::nothrow) DSP_Amp_chime();
+        case 2: return new (std::nothrow) DSP_Amp_crunch();
+        case 3: return new (std::nothrow) DSP_Amp_lead();
+        default: return new (std::nothrow) DSP_Amp_metal();
+    }
+}
+
+#define CAB_MAX   1024                /* taps; the longest IR is 919 */
+#define FADE      352                 /* a voice change crossfades over 8 ms */
+
 typedef struct {
-    DSP_AmpPre  pre;
-    DSP_AmpPost post;
-    ZoneMap     zpre, zpost;
+    dsp        *amp[N_VOICES];
+    ZoneMap     zones[N_VOICES];
     float       value[N_PARAMS];
-    halfband_t  up, down;
+    halfband_t  up, down[N_VOICES];
+    int         cur, prev, fade;      /* the amp playing, the one fading out, frames left */
+    float       pres_b[3], pres_a[2], pres_z[2], pres_set;    /* presence: a high shelf */
+    int         cab;                  /* index into kCabIRs, or -1 for none */
+    float       cab_rev[CAB_MAX];     /* the IR, reversed: a forward dot product */
+    int         cab_len;
+    float       cab_hist[2 * CAB_MAX]; int cab_pos;   /* doubled ring: a contiguous window */
     width_t     width;
     float       out_g;                /* the output gain, approached across a block */
     int         quiet;                /* blocks of silence in and out: stop computing */
+    int         live;                 /* has played audio: a voice change crossfades */
 } amp_t;
 
 #define AMP_SLEEP_BLOCKS 172          /* ~0.5 s: past every tail the cabinet and filters have */
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static float val(const amp_t *a, const char *key);
+
+static void choose_cab(amp_t *a) {
+    int c = (int)val(a, "cab");
+    int ir = c == CAB_NONE ? -1 : (c == 0 ? kMatchedCab[(int)val(a, "voice")] : c - 1);
+    if (ir == a->cab) return;
+    a->cab = ir;
+    a->cab_len = ir < 0 ? 0 : kCabIRs[ir].len;
+    for (int k = 0; k < a->cab_len; k++) a->cab_rev[k] = kCabIRs[ir].ir[a->cab_len - 1 - k];
+    memset(a->cab_hist, 0, sizeof a->cab_hist); a->cab_pos = 0;
+}
+
+/* Presence: the power amp's top, an RBJ high shelf at 3.2 kHz, -4..+6 dB. */
+static void set_presence(amp_t *a, float p01) {
+    if (p01 == a->pres_set) return;
+    a->pres_set = p01;
+    double A = pow(10.0, (p01 * 10.0 - 4.0) / 40.0), w = 2 * M_PI * 3200.0 / AMP_SR;
+    double cs = cos(w), al = sin(w) / 2 * sqrt(2.0), sq = 2 * sqrt(A) * al;
+    double a0 = (A + 1) - (A - 1) * cs + sq;
+    a->pres_b[0] = (float)(A * ((A + 1) + (A - 1) * cs + sq) / a0);
+    a->pres_b[1] = (float)(-2 * A * ((A - 1) + (A + 1) * cs) / a0);
+    a->pres_b[2] = (float)(A * ((A + 1) + (A - 1) * cs - sq) / a0);
+    a->pres_a[0] = (float)(2 * ((A - 1) - (A + 1) * cs) / a0);
+    a->pres_a[1] = (float)(((A + 1) - (A - 1) * cs - sq) / a0);
+}
 
 static void set_value(amp_t *a, int i, float v) {
     const param_def_t *p = &PARAMS[i];
     v = clampf(v, p->min, p->max);
     if (p->kind == K_ENUM) v = floorf(v + 0.5f);
     a->value[i] = v;
-    if (!p->zone) return;
-    for (ZoneMap *z : {&a->zpre, &a->zpost}) { FAUSTFLOAT *q = z->find(p->zone); if (q) *q = (FAUSTFLOAT)v; }
     a->quiet = 0;                     /* a change is worth hearing out */
+    if (!strcmp(p->key, "voice") && (int)v != a->cur) {
+        /* while playing, the amps crossfade; before anything has played (a
+         * state being loaded) there is nothing to fade from */
+        a->prev = a->cur; a->cur = (int)v; a->fade = a->live ? FADE : 0;
+    }
+    if (!strcmp(p->key, "voice") || !strcmp(p->key, "cab")) choose_cab(a);
+    if (!strcmp(p->key, "presence")) set_presence(a, v / 100.0f);
+    if (!p->zone) return;
+    /* every amp gets every setting, so a voice change lands on the knobs as they are */
+    float z = v / (strcmp(p->key, "gain") ? 100.0f : 1.0f);
+    for (int k = 0; k < N_VOICES; k++) { FAUSTFLOAT *q = a->zones[k].find(p->zone); if (q) *q = (FAUSTFLOAT)z; }
 }
 static float val(const amp_t *a, const char *key) { return a->value[pidx(key)]; }
 
@@ -133,33 +207,44 @@ static float target_gain(const amp_t *a) {
     return powf(10.0f, (val(a, "level") + kVoiceTrimDb[(int)val(a, "voice")]) / 20.0f);
 }
 
+static void amp_destroy(void *inst);
+
 static void *amp_create(const char *dir, const char *cfg) {
     (void)dir; (void)cfg;
     amp_t *a = new (std::nothrow) amp_t();
     if (!a) return NULL;
-    DSP_AmpPre::classInit(2 * AMP_SR);
-    DSP_AmpPost::classInit(AMP_SR);
-    a->pre.init(2 * AMP_SR);  a->pre.buildUserInterface(&a->zpre);
-    a->post.init(AMP_SR);     a->post.buildUserInterface(&a->zpost);
-    hb_init(&a->up); hb_init(&a->down);
+    memset(a->value, 0, sizeof a->value);
+    for (int k = 0; k < N_VOICES; k++) {
+        a->amp[k] = new_voice(k);
+        if (!a->amp[k]) { amp_destroy(a); return NULL; }
+        a->amp[k]->init(2 * AMP_SR);
+        a->amp[k]->buildUserInterface(&a->zones[k]);
+        hb_init(&a->down[k]);
+    }
+    hb_init(&a->up);
     width_init(&a->width);
+    a->cab = -2; a->pres_set = -1.0f;
+    a->cur = a->prev = (int)PARAMS[0].def; a->fade = 0;
     for (int i = 0; i < N_PARAMS; i++) set_value(a, i, PARAMS[i].def);
+    a->cur = a->prev = (int)val(a, "voice"); a->fade = 0;
     a->out_g = target_gain(a);
-    /* Run the amp on silence before it is heard. Its anti-aliased clippers
-     * start from a zero history, which is not where silence settles (each
-     * stage is biased off centre): a fresh amp put out a click. */
+    /* Run each amp on silence before it is heard: a tube stage starts from a
+     * zero history, which is not where silence settles (each is biased off
+     * centre), and a fresh amp put out a thump. */
     {
         float z[2 * AMP_BLOCK] = {0}, o[2 * AMP_BLOCK];
-        for (int b = 0; b < 64; b++) {
-            FAUSTFLOAT *ci[1] = {z}, *co[1] = {o};
-            a->pre.compute(2 * AMP_BLOCK, ci, co);
-            a->post.compute(AMP_BLOCK, ci, co);
-        }
+        for (int k = 0; k < N_VOICES; k++)
+            for (int b = 0; b < 128; b++) { FAUSTFLOAT *ci[1] = {z}, *co[1] = {o}; a->amp[k]->compute(2 * AMP_BLOCK, ci, co); }
     }
     a->quiet = 0;
     return a;
 }
-static void amp_destroy(void *inst) { delete (amp_t *)inst; }
+static void amp_destroy(void *inst) {
+    amp_t *a = (amp_t *)inst;
+    if (!a) return;
+    for (int k = 0; k < N_VOICES; k++) delete a->amp[k];
+    delete a;
+}
 
 /* A ringing filter chain decays into denormals, which cost many times a
  * normal multiply on ARM. Flush them to zero for the duration of the block. */
@@ -173,11 +258,20 @@ static inline void fpcr_set(uint64_t v) { __asm__ __volatile__("msr fpcr, %0" : 
 #define DENORMALS_RESTORE()
 #endif
 
+/* One amp on n frames: up to 2x, the amp, back down. */
+static void run_amp(amp_t *a, int k, halfband_t *up, const float *x, float *y, int n, float *os) {
+    for (int i = 0; i < n; i++) { os[2 * i] = hb_run(up, 2.0f * x[i]); os[2 * i + 1] = hb_run(up, 0.0f); }
+    FAUSTFLOAT *ci[1] = {os}, *co[1] = {os};
+    a->amp[k]->compute(2 * n, ci, co);
+    for (int i = 0; i < n; i++) { hb_run(&a->down[k], os[2 * i]); y[i] = hb_run(&a->down[k], os[2 * i + 1]); }
+}
+
 static void amp_process(void *inst, int16_t *audio, int frames) {
     amp_t *a = (amp_t *)inst;
     if (!a || !audio || frames <= 0) return;
     DENORMALS_OFF();
-    float x[AMP_BLOCK], os[2 * AMP_BLOCK], y[AMP_BLOCK], lr[2 * AMP_BLOCK];
+    float x[AMP_BLOCK], y[AMP_BLOCK], y2[AMP_BLOCK], lr[2 * AMP_BLOCK];
+    float os[2 * AMP_BLOCK];      /* Faust computes in double inside; its I/O is float */
     for (int off = 0; off < frames; off += AMP_BLOCK) {
         const int n = frames - off > AMP_BLOCK ? AMP_BLOCK : frames - off;
         int16_t *blk = audio + 2 * off;
@@ -189,15 +283,43 @@ static void amp_process(void *inst, int16_t *audio, int frames) {
             x[i] = (float)s * (0.5f / 32768.0f);
         }
         if (silent && a->quiet >= AMP_SLEEP_BLOCKS) continue;   /* nothing in, nothing left ringing: the int16 stays 0 */
+        a->live = 1;
 
-        for (int i = 0; i < n; i++) { os[2 * i] = hb_run(&a->up, 2.0f * x[i]); os[2 * i + 1] = hb_run(&a->up, 0.0f); }
-        { FAUSTFLOAT *ci[1] = {os}, *co[1] = {os}; a->pre.compute(2 * n, ci, co); }
-        for (int i = 0; i < n; i++) { hb_run(&a->down, os[2 * i]); y[i] = hb_run(&a->down, os[2 * i + 1]); }
-        { FAUSTFLOAT *ci[1] = {y}, *co[1] = {y}; a->post.compute(n, ci, co); }
+        if (a->fade > 0) {
+            /* A voice change: both amps run, crossfaded, the upsampled input shared. */
+            halfband_t up2 = a->up;
+            run_amp(a, a->prev, &up2, x, y2, n, os);
+            run_amp(a, a->cur, &a->up, x, y, n, os);
+            for (int i = 0; i < n; i++) {
+                float t = a->fade > 0 ? 1.0f - (float)a->fade / FADE : 1.0f;
+                y[i] = y[i] * t + y2[i] * (1.0f - t);
+                if (a->fade > 0) a->fade--;
+            }
+        } else {
+            run_amp(a, a->cur, &a->up, x, y, n, os);
+        }
 
+        float peak = 0.0f;
         const float g_to = target_gain(a), g_inc = (g_to - a->out_g) / (float)n;
-        float g = a->out_g, peak = 0.0f;
-        for (int i = 0; i < n; i++) { y[i] *= g; g += g_inc; float v = fabsf(y[i]); if (v > peak) peak = v; }
+        float g = a->out_g;
+        for (int i = 0; i < n; i++) {
+            /* presence */
+            float v = a->pres_b[0] * y[i] + a->pres_z[0];
+            a->pres_z[0] = a->pres_b[1] * y[i] - a->pres_a[0] * v + a->pres_z[1];
+            a->pres_z[1] = a->pres_b[2] * y[i] - a->pres_a[1] * v;
+            /* the cabinet */
+            if (a->cab >= 0) {
+                const int L = a->cab_len;
+                a->cab_hist[a->cab_pos] = a->cab_hist[a->cab_pos + L] = v;
+                const float *w = &a->cab_hist[a->cab_pos + 1];         /* oldest .. newest */
+                float acc = 0.0f;
+                for (int k = 0; k < L; k++) acc += a->cab_rev[k] * w[k];
+                if (++a->cab_pos == L) a->cab_pos = 0;
+                v = acc;
+            }
+            y[i] = v * g; g += g_inc;
+            float m = fabsf(y[i]); if (m > peak) peak = m;
+        }
         a->out_g = g_to;
         width_process(&a->width, val(a, "width"), y, lr, n);
 

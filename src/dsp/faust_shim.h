@@ -40,6 +40,10 @@ struct UI {
                              FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) = 0;
     virtual void addHorizontalSlider(const char *label, FAUSTFLOAT *zone, FAUSTFLOAT init,
                                      FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) = 0;
+    /* Guitarix's sources use these two; HATCHET's never did. */
+    virtual void addVerticalSlider(const char *label, FAUSTFLOAT *zone, FAUSTFLOAT init,
+                                   FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) = 0;
+    virtual void addCheckButton(const char *label, FAUSTFLOAT *zone) = 0;
     virtual void declare(FAUSTFLOAT *zone, const char *key, const char *value) = 0;
 };
 
@@ -74,6 +78,9 @@ class ZoneMap : public UI {
                      FAUSTFLOAT, FAUSTFLOAT) override { add(label, zone); }
     void addHorizontalSlider(const char *label, FAUSTFLOAT *zone, FAUSTFLOAT, FAUSTFLOAT,
                              FAUSTFLOAT, FAUSTFLOAT) override { add(label, zone); }
+    void addVerticalSlider(const char *label, FAUSTFLOAT *zone, FAUSTFLOAT, FAUSTFLOAT,
+                           FAUSTFLOAT, FAUSTFLOAT) override { add(label, zone); }
+    void addCheckButton(const char *label, FAUSTFLOAT *zone) override { add(label, zone); }
 
     /* Returns NULL for a label this DSP does not have — every caller in the
      * wrapper checks, because bass.dsp and output.dsp share a params.lib and

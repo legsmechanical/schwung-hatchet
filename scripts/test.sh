@@ -4,5 +4,5 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build
-"${CXX:-c++}" -std=c++14 -O2 -ffast-math -Wno-comment -Isrc/dsp tests/amp_test.cpp -o build/amp_test -lm
+"${CXX:-c++}" -std=c++14 -O2 -ffast-math -Wno-comment -Isrc/dsp -Isrc/dsp/gx tests/amp_test.cpp -o build/amp_test -lm
 exec ./build/amp_test "$@"

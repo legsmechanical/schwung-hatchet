@@ -1,12 +1,12 @@
-# HATCHET PLAYER
+# Hatchet PLAYER
 
-A guitarist for [HATCHET](../schwung-hatchet): a Schwung MIDI effect for Ableton Move that sits in
-front of HATCHET in a chain. HATCHET is the guitar and the mechanics of the hands; PLAYER is the
+A guitarist for [Hatchet](../schwung-hatchet): a Schwung MIDI effect for Ableton Move that sits in
+front of Hatchet in a chain. Hatchet is the guitar and the mechanics of the hands; PLAYER is the
 player — it decides how a guitarist in a genre would play what you give it. Works in stock Schwung
 and in dAVEBOx.
 
-It makes no sound and spreads no strums itself. It sends HATCHET notes plus the control-protocol
-CCs that say how to play them (HATCHET `docs/STYLES.md`), so it gets better whenever the guitar
+It makes no sound and spreads no strums itself. It sends Hatchet notes plus the control-protocol
+CCs that say how to play them (Hatchet `docs/STYLES.md`), so it gets better whenever the guitar
 does.
 
 **Modes**
@@ -15,14 +15,14 @@ does.
   palm-muted or ghosted, choke, and carries hammer-ons and slides through a harmonized line.
 - **Pattern** — hold a chord and it plays a genre pattern in time with the transport, or at its own
   tempo when nothing is running.
-- **Off** — notes pass straight through, and HATCHET gets its own settings back.
+- **Off** — notes pass straight through, and Hatchet gets its own settings back.
 
 **Styles** — Natural, Literal; punk: Punk, Hardcore, Pop-Punk; post-punk: Angular, Atmospheric,
 Motorik; new wave: New Wave, Skank, Nervous; goth: Goth, Ethereal; indie: Jangle, Garage,
 Loud-Quiet, Shoegaze; metal: NWOBHM, Doom, Speed Metal, Thrash; soul: Stax, Motown, Chicken
 Scratch, Funk; hard rock: Hard Rock, Arena, Glam; Shred-lite, Custom. A style writes PLAYER's
-settings (visible and editable on its pages) and sets the feel HATCHET plays with — strum speed,
-roll, ring, vibrato, neck position — as overrides. Those are HATCHET's to show and edit: its knobs
+settings (visible and editable on its pages) and sets the feel Hatchet plays with — strum speed,
+roll, ring, vibrato, neck position — as overrides. Those are Hatchet's to show and edit: its knobs
 show what it is playing, and turning one there makes it yours. Mode Off hands them all back.
 
 **Patterns** — 248, in a library per style (`tools/patterns.py` writes `src/dsp/patterns.h`).
@@ -55,6 +55,6 @@ scripts/install.sh   # copy to move.local (stock tree; dAVEBOx reads the same fo
 ```
 
 `tools/scenario` writes the MIDI PLAYER sends over a progression (Pattern, or `shape:<Style>`);
-HATCHET's `tests/render_events` renders that file to audio.
+Hatchet's `tests/render_events` renders that file to audio.
 
 GPL-3.0-or-later.

@@ -1,9 +1,9 @@
 {
   "id": "hatchet-player",
-  "name": "HATCHET PLAYER",
+  "name": "Hatchet PLAYER",
   "abbrev": "HPLR",
   "version": "0.0.1",
-  "description": "A guitarist for HATCHET. Shape mode plays what you play the way a genre's guitarist would (stroke, voicing, muting, legato); Pattern mode plays genre patterns from a held chord — punk, post-punk, new wave, goth, indie, classic metal, soul, hard rock. Key and tempo from the host.",
+  "description": "A guitarist for Hatchet. Shape mode plays what you play the way a genre's guitarist would (stroke, voicing, muting, legato); Pattern mode plays genre patterns from a held chord — punk, post-punk, new wave, goth, indie, classic metal, soul, hard rock. Key and tempo from the host.",
   "author": "legsmechanical",
   "license": "GPL-3.0-or-later",
   "dsp": "dsp.so",
@@ -15,7 +15,7 @@
       "modes": null,
       "levels": {
         "root": {
-          "label": "HATCHET PLAYER",
+          "label": "Hatchet PLAYER",
           "list_param": "preset",
           "count_param": "preset_count",
           "name_param": "preset_name",

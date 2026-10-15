@@ -1,10 +1,10 @@
-"""HATCHET PLAYER's pattern library — the source of truth for src/dsp/patterns.h.
+"""Hatchet PLAYER's pattern library — the source of truth for src/dsp/patterns.h.
 
     python3 tools/patterns.py        (writes src/dsp/patterns.h)
 
 Each style has grooves (numbered) and variations of each (lettered): A the
 main figure, B busier, C sparser, D a break. Shown as "1A Gallop". Steps are
-16ths, one or two bars, in HATCHET PLAYER's token language (src/dsp/player.cpp):
+16ths, one or two bars, in Hatchet PLAYER's token language (src/dsp/player.cpp):
 
   D d   downstrum, accent / normal          U u   upstrum
   H h   downstrum on the high strings       K k   upstrum on the high strings

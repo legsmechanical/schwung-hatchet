@@ -1,4 +1,4 @@
-/* Native tests for HATCHET PLAYER: drive it with a mock transport and check the
+/* Native tests for Hatchet PLAYER: drive it with a mock transport and check the
  * MIDI it sends — when, what, and in what order. */
 #include "../src/dsp/player.cpp"
 #include <vector>
@@ -87,7 +87,7 @@ int main() {
         for (auto &e : evs) { if ((e.s & 0xF0) == 0x80) on[e.a] = 0; if ((e.s & 0xF0) == 0x90 && e.b > 0) { if (on[e.a]) released_first = false; on[e.a] = 1; } } }
     check(released_first, "a note is let go before it is struck again");
     check(val((player_t *)inst, "style") == S_PUNK, "Set Style: the pattern chooses its style (PLAYER's own)");
-    check(last_cc(CC_STRUM_SPEED) == (85 * 127 + 50) / 100, "... and HATCHET is told that style's feel (Punk strum speed)");
+    check(last_cc(CC_STRUM_SPEED) == (85 * 127 + 50) / 100, "... and Hatchet is told that style's feel (Punk strum speed)");
     chord_off(E); run(0.5);
     size_t after = evs.size(); run(1.0);
     check(balanced() && evs.size() == after, "letting go stops it, and every note is released");
@@ -130,7 +130,7 @@ int main() {
 
     fresh(); api->set_param(inst, "mode", "Off"); send(0x90, 60, 100);
     check(evs.size() == 1 && evs[0].a == 60, "Mode Off: notes pass straight through");
-    run(0.05); check(count(0xB0) == 0, "Mode Off from the start: nothing is sent to HATCHET");
+    run(0.05); check(count(0xB0) == 0, "Mode Off from the start: nothing is sent to Hatchet");
     fresh(); send(0xE0, 0, 80); check(evs.size() == 1 && evs[0].s == 0xE0, "Play: pitch bend still passes through");
 
     fresh(); api->set_param(inst, "pattern", "Downstrums"); api->set_param(inst, "latch", "On");
@@ -210,15 +210,15 @@ int main() {
     chord_on({48, 52, 55}); run(1.0); check(count(0x90, 60) >= 1 && count(0x90, 48) == 0, "Pattern + Lift Chords: a low chord is played up the neck");
     chord_off({48, 52, 55}); run(0.5); check(balanced(), "... and let go");
 
-    /* ---- the feel HATCHET is told ---- */
+    /* ---- the feel Hatchet is told ---- */
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Ethereal"); run(0.1);
-    check(last_cc(CC_RING) == 127 && last_cc(CC_ROLL) == (60 * 127 + 75) / 150 && last_cc(CC_DRONES) == 127, "Style Ethereal: HATCHET is told Ring 100, Roll 60 ms, Drones on");
+    check(last_cc(CC_RING) == 127 && last_cc(CC_ROLL) == (60 * 127 + 75) / 150 && last_cc(CC_DRONES) == 127, "Style Ethereal: Hatchet is told Ring 100, Roll 60 ms, Drones on");
     size_t m0 = evs.size(); api->set_param(inst, "legato", "Off"); run(0.05);
     check(last_cc(CC_LEGATO, m0) == 0 && since(m0).size() == 1, "editing Legato sends just that one");
     m0 = evs.size(); api->set_param(inst, "style", "Goth"); run(0.05);
     check(last_cc(CC_RING, m0) == (80 * 127 + 50) / 100 && last_cc(CC_ROLL, m0) == (12 * 127 + 75) / 150, "changing style sends the new style's feel (Goth: Ring 80, Roll 12)");
     m0 = evs.size(); api->set_param(inst, "mode", "Off"); run(0.05);
-    check(last_cc(CC_CLEAR_FEEL, m0) == 0, "Mode Off hands HATCHET its own settings back (CC 119)");
+    check(last_cc(CC_CLEAR_FEEL, m0) == 0, "Mode Off hands Hatchet its own settings back (CC 119)");
 
     /* ---- Shape: what you play, as the style plays it ---- */
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Punk"); run(0.1);
@@ -266,7 +266,7 @@ int main() {
 
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Punk"); run(0.1);
     send(0x90, 57, 100); run(0.2); m0 = evs.size(); send(0x90, 59, 100); run(0.01);
-    check(last_cc(CC_LEGATO_FROM, m0) < 0 && last_cc(CC_LEGATO, 0) == 0, "Punk (legato off): an overlapping note is picked, and HATCHET's own legato is turned off");
+    check(last_cc(CC_LEGATO_FROM, m0) < 0 && last_cc(CC_LEGATO, 0) == 0, "Punk (legato off): an overlapping note is picked, and Hatchet's own legato is turned off");
 
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "New Wave"); run(0.1);
     m0 = evs.size(); chord_on({48, 52, 55}); run(0.01); h1 = ons_since(m0);
@@ -295,7 +295,7 @@ int main() {
     /* ---- a preset carries the rig: guitar from tick, amp with the next note ---- */
     fresh(); api->set_param(inst, "state", "{\"v\":4,\"sty\":\"Thrash\",\"pat\":\"1A Downpicked 16ths\",\"mode\":2,\"g_pickup\":5,\"g_strike\":75,\"a_voice\":5,\"a_gain\":60,\"a_level\":-6}");
     run(0.05);
-    check(last_cc(20) == 5 && last_cc(118) == (75 * 127 + 50) / 100, "a preset's guitar reaches HATCHET from tick: Pickup HB Bridge, Pick Hard 75");
+    check(last_cc(20) == 5 && last_cc(118) == (75 * 127 + 50) / 100, "a preset's guitar reaches Hatchet from tick: Pickup HB Bridge, Pick Hard 75");
     check(last_cc(85) < 0, "... its amp settings are not sent from tick (the amp never sees tick output)");
     m0 = evs.size(); send(0x90, 40, 100);
     { int v85 = -1, v86 = -1, v12 = -1; for (auto &e : since(m0)) if ((e.s & 0xF0) == 0xB0) { if (e.a == 85) v85 = e.b; if (e.a == 86) v86 = e.b; if (e.a == 12) v12 = e.b; }
@@ -311,7 +311,7 @@ int main() {
     fresh(); { char b3[256];
       api->get_param(inst, "preset_count", b3, sizeof b3); check(atoi(b3) == N_PRESETS && N_PRESETS >= 30, "preset_count serves the built-in presets");
       char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj);
-      check(strstr(hj, "\"root\":{\"label\":\"HATCHET PLAYER\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"") != NULL
+      check(strstr(hj, "\"root\":{\"label\":\"Hatchet PLAYER\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"") != NULL
             && strstr(hj, "\"presets\"") == NULL, "the presets are on root: the first page");
       int thrash = -1; for (int j = 0; j < N_PRESETS; j++) if (!strcmp(kPresets[j].name, "Thrash Machine")) thrash = j;
       char idx[8]; snprintf(idx, sizeof idx, "%d", thrash);

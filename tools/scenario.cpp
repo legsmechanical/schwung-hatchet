@@ -1,6 +1,6 @@
 /* Runs the player over a chord progression with a running transport and writes
  * the MIDI it sends, one event per line: "<frame> <status> <d1> <d2>". Feed the
- * file to HATCHET's tests/render_events to hear it.
+ * file to Hatchet's tests/render_events to hear it.
  *   scenario out.txt "<pattern>" <bpm> <beats per chord> <chord> [<chord> ...]
  *   scenario out.txt "shape:<style>" <bpm> <beats per chord> <chord> ...
  *   chord = notes joined by commas, e.g. 40,47,52; append "~" to press it

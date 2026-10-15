@@ -1,10 +1,10 @@
 /*
- * HATCHET PLAYER — a guitarist for HATCHET. A Schwung MIDI effect.
+ * Hatchet PLAYER — a guitarist for Hatchet. A Schwung MIDI effect.
  *
- * HATCHET is the guitar and the mechanics of the hands. PLAYER is the
+ * Hatchet is the guitar and the mechanics of the hands. PLAYER is the
  * guitarist: it decides how a player in a genre (its Style) would play what
- * you give it, and tells HATCHET through notes plus HATCHET's control protocol
- * (HATCHET docs/STYLES.md). It never makes sound and never spreads a strum
+ * you give it, and tells Hatchet through notes plus Hatchet's control protocol
+ * (Hatchet docs/STYLES.md). It never makes sound and never spreads a strum
  * itself, so everything it does gets better whenever the guitar does.
  *
  *   Shape    you play; PLAYER shapes it. Your notes keep their timing; the
@@ -14,9 +14,9 @@
  *   Pattern  hold a chord and PLAYER plays a genre pattern in time.
  *   Off      notes pass straight through.
  *
- * The Style also sets the feel HATCHET plays with (strum speed, roll, ring,
+ * The Style also sets the feel Hatchet plays with (strum speed, roll, ring,
  * vibrato, neck position…). Those are sent as OVERRIDES: they never change
- * HATCHET's saved settings, and Mode Off hands them back.
+ * Hatchet's saved settings, and Mode Off hands them back.
  *
  * Key and tempo come from the host by default (Move's set; dAVEBOx once its
  * host publishes them) and fall back to the manual settings.
@@ -81,7 +81,7 @@ typedef struct midi_fx_api_v1 {
 
 static const host_api_v1_t *g_host = NULL;
 
-/* ---- HATCHET's control protocol (HATCHET docs/STYLES.md) ---- */
+/* ---- Hatchet's control protocol (Hatchet docs/STYLES.md) ---- */
 enum { CC_NEXT_STROKE = 21, CC_NEXT_CHOKE = 24, CC_STRUM_SPEED = 25, CC_NEXT_RANGE = 26,
        CC_VIBRATO = 29, CC_NEXT_GHOST = 31, CC_NOTE_MUTE = 102, CC_LEGATO_FROM = 103,
        CC_DRONES = 104, CC_ROLL = 106, CC_RING = 107, CC_VIB_RATE = 108, CC_VIB_DELAY = 109,
@@ -90,19 +90,19 @@ enum { CC_NEXT_STROKE = 21, CC_NEXT_CHOKE = 24, CC_STRUM_SPEED = 25, CC_NEXT_RAN
 enum { RANGE_LOW = 64, RANGE_HIGH = 110 };
 
 #define FRAMES_PER_MS 44.1
-#define GROUP_MS      30      /* notes starting this close together are one chord (as HATCHET) */
-#define SLIDE_MAX     12      /* frets: the longest legato step HATCHET frets          */
+#define GROUP_MS      30      /* notes starting this close together are one chord (as Hatchet) */
+#define SLIDE_MAX     12      /* frets: the longest legato step Hatchet frets          */
 #define ALT_RESET_MS  1000    /* a rest this long puts the pick back on a downstroke   */
 
 /* ======================================================================== *
- *  Styles: named settings of the guitarist (docs: HATCHET docs/STYLES.md)
+ *  Styles: named settings of the guitarist (docs: Hatchet docs/STYLES.md)
  * ======================================================================== */
 /* A style WRITES PLAYER's settings, like a preset for the player, so
  * everything it does is visible and editable afterwards. Every style starts
  * from kStyleBase, so switching style resets what the last one set. "Custom"
  * writes nothing.
  *
- * Mute depths are against HATCHET's palm mute (900·d² dB/s): ~40% is a half
+ * Mute depths are against Hatchet's palm mute (900·d² dB/s): ~40% is a half
  * mute, ~58% a medium chug, ~75% a tight chug. */
 static const char *kStyleBase =
     "ring=0 stroke=0 strum=1 strum_spd=50 strum_rng=0 up_rng=0 roll=0 voicing=0 voicing_hi=0 voice_split=60 lift=0 drones=0 "
@@ -273,7 +273,7 @@ enum Kind { K_INT, K_ENUM };
 typedef struct { const char *key, *name; Kind kind; int min, max, def; const char *unit; } param_def_t;
 
 /* Only the guitarist's decisions live here. The feel a style plays with
- * (strum, ring, vibrato, neck position...) is HATCHET's to show and edit:
+ * (strum, ring, vibrato, neck position...) is Hatchet's to show and edit:
  * the style sends it there as overrides.
  *
  * Order is the order state is restored in: Style (which writes the settings
@@ -340,7 +340,7 @@ static int pidx(const char *key) {
     return -1;
 }
 
-/* The feel HATCHET is told to play with, as overrides: the style's value
+/* The feel Hatchet is told to play with, as overrides: the style's value
  * (kStyleBase + the style's own), the CC, and how a value becomes 0-127.
  * Legato is the one PLAYER also shows: it decides harmonized hammer-ons. */
 enum Scale7 { V_PCT, V_ONOFF, V_ROLL, V_RATE, V_DELAY, V_RANGE };
@@ -353,12 +353,12 @@ static const struct { const char *key; int cc; Scale7 how; } kFeel[] = {
 };
 #define N_FEEL ((int)(sizeof(kFeel) / sizeof(kFeel[0])))
 
-/* A preset can carry the whole rig. The GUITAR settings go to HATCHET as
- * overrides from tick, like the feel. The AMP settings go to HATCHET AMP with
+/* A preset can carry the whole rig. The GUITAR settings go to Hatchet as
+ * overrides from tick, like the feel. The AMP settings go to Hatchet AMP with
  * the next note after a preset loads: both hosts give an audio effect what a
  * MIDI effect returns when a note arrives (never what it sends from tick), so
  * the amp has changed before that note sounds. Saved in state as g_<key> and
- * a_<key>; not on PLAYER's pages (the knobs are HATCHET's and the amp's). */
+ * a_<key>; not on PLAYER's pages (the knobs are Hatchet's and the amp's). */
 static const struct { const char *key; int cc; int max; } kGuitar[] = {     /* value 0..max */
     {"pickup", 20, 10}, {"pickpos", 3, 100}, {"tone", 105, 100}, {"bright", 116, 100},
     {"loose", 117, 100}, {"strike", 118, 100},
@@ -419,7 +419,7 @@ typedef struct {
     int      next_up;
     uint64_t idle_since;
     int      slide_from;                      /* the last pattern hit was a '/': the next slides from it */
-    /* the feel the style sends HATCHET, and what is still to send */
+    /* the feel the style sends Hatchet, and what is still to send */
     int      feel[16];
     uint32_t feel_dirty;
     /* the rig a preset carries (UNSET where it does not say) */
@@ -612,7 +612,7 @@ static void drop_down(player_t *p, int note) {
         if (p->down[i] == note) { memmove(&p->down[i], &p->down[i + 1], sizeof(int) * (size_t)(p->ndown - i - 1)); p->ndown--; return; }
 }
 
-/* The per-note values HATCHET latches (CC 102, CC 31): sent only when they
+/* The per-note values Hatchet latches (CC 102, CC 31): sent only when they
  * change within a block. */
 typedef struct { int mute, ghost; } latch_t;
 
@@ -805,7 +805,7 @@ static void play_token(player_t *p, out_t *o, char t, int64_t step) {
     if (p->slide_from) {
         /* arriving from '/': each note whose fret-below is still sounding is
          * slid into on its string (CC 103); the rest are picked. The old notes
-         * are let go after — HATCHET holds that release until the slide. */
+         * are let go after — Hatchet holds that release until the slide. */
         p->slide_from = 0;
         int slid[MAX_NOTES], ns = 0;
         cc(p, o, CC_NEXT_STROKE, up ? 127 : 1);
@@ -922,7 +922,7 @@ static int process_midi(void *inst, const uint8_t *in, int len, uint8_t out_msgs
     p->channel = in[0] & 0x0F;
     int note = in[1], on = (st == 0x90 && in[2] > 0);
     out_t o = {out_msgs, out_lens, 0, max_out};
-    if (on && p->amp_pending) {                     /* the amp a preset set: reaches HATCHET AMP from here, not from tick */
+    if (on && p->amp_pending) {                     /* the amp a preset set: reaches Hatchet AMP from here, not from tick */
         for (int k = 0; k < N_AMP; k++)
             if (p->amp[k] != UNSET) cc(p, &o, kAmp[k].cc, amp_cc_value(k, p->amp[k]));
         p->amp_pending = 0;
@@ -958,7 +958,7 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
 
     if (mode != p->mode_was) {
         /* Changing mode lets go of whatever the last one was playing. Off
-         * hands HATCHET its own settings back; anything else sends the feel. */
+         * hands Hatchet its own settings back; anything else sends the feel. */
         if (p->mode_was >= 0) {
             release_all(p, &o);
             memset(p->nout, 0, sizeof p->nout); p->ndown = 0; p->nqueue = 0;
@@ -1020,7 +1020,7 @@ static int build_params_json(const player_t *p, char *buf, int len) {
 /* Pages. Each parameter is on exactly one page, typed, so the host's table
  * (built from every level) has each once. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
-    {"root",   "HATCHET PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "humanize", "latch", NULL}},
+    {"root",   "Hatchet PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "humanize", "latch", NULL}},
     {"song",   "Song",           {"tempo_src", "bpm", "key", "scale", "swing_on", NULL}},
     {"hands",  "Hands",          {"stroke", "voicing", "voicing_hi", "voice_split", "lift", "legato", NULL}},
     {"mute",   "Muting",         {"mute_rule", "mute_dep", "accent", "split", "ghost", "ghost_vel", "choke", "choke_on", NULL}},
@@ -1155,7 +1155,7 @@ static void set_param(void *inst, const char *key, const char *v) {
     }
     if (!strcmp(key, "preset")) {
         /* A built-in preset is a PLAYER state: loaded the way a saved set is,
-         * so style, pattern, the guitar (to HATCHET now) and the amp (with
+         * so style, pattern, the guitar (to Hatchet now) and the amp (with
          * the next note) all follow. By number, or by name. */
         int k = -1;
         for (int j = 0; j < N_PRESETS; j++) if (!strcmp(v, kPresets[j].name)) k = j;

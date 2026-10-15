@@ -38,6 +38,7 @@
 #include "audio_fx_api_v2.h"
 #undef _Static_assert
 #include "width.h"
+#include "room.h"
 
 #define AMP_SR     44100
 #define AMP_BLOCK  128
@@ -82,6 +83,9 @@ static const param_def_t PARAMS[] = {
     {"cab",      "Cab",      NULL,                    K_ENUM,   0,   7,   0, NULL},
     {"level",    "Level",    NULL,       K_NUM,  -24,  12,   0, "dB"},
     {"width",    "Width",    NULL,       K_NUM,    0, 100,   0, "%"},
+    /* Appended, so older state blobs keep their order: the room the cabinet
+     * is played in (room.h). 0 is out of the circuit. */
+    {"room",     "Room",     NULL,       K_NUM,    0, 100,   0, "%"},
 };
 #define N_PARAMS ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -152,6 +156,7 @@ typedef struct {
     int         cab_len;
     float       cab_hist[2 * CAB_MAX]; int cab_pos;   /* doubled ring: a contiguous window */
     width_t     width;
+    room_t      room;
     float       out_g;                /* the output gain, approached across a block */
     int         quiet;                /* blocks of silence in and out: stop computing */
     int         live;                 /* has played audio: a voice change crossfades */
@@ -226,6 +231,7 @@ static void *amp_create(const char *dir, const char *cfg) {
     }
     hb_init(&a->up);
     width_init(&a->width);
+    room_init(&a->room);
     a->cab = -2; a->pres_set = -1.0f;
     a->cur = a->prev = (int)PARAMS[0].def; a->fade = 0;
     for (int i = 0; i < N_PARAMS; i++) set_value(a, i, PARAMS[i].def);
@@ -325,6 +331,8 @@ static void amp_process(void *inst, int16_t *audio, int frames) {
         }
         a->out_g = g_to;
         width_process(&a->width, val(a, "width"), y, lr, n);
+        room_process(&a->room, val(a, "room"), y, lr, n);
+        for (int i = 0; i < 2 * n; i++) { float m = fabsf(lr[i]); if (m > peak) peak = m; }   /* the room's tail counts as sound */
 
         for (int i = 0; i < 2 * n; i++) {
             /* Hard clip at full scale: wrapping an int16 turns an overshoot into a click. */
@@ -359,7 +367,7 @@ static int build_params(char *buf, int len) {
     for (int i = 0; i < N_PARAMS && n < len - 512; i++) { if (i) n += snprintf(buf + n, len - n, ","); n += param_json(buf + n, len - n, i); }
     return n + snprintf(buf + n, len - n, "]");
 }
-/* One page. The eight knobs are the amp; Width is in the list below them. */
+/* One page. The eight knobs are the amp; Width and Room are in the list below them. */
 static int build_hierarchy(char *buf, int len) {
     int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{\"root\":{\"label\":\"Hatchet AMP\",\"params\":");
     n += build_params(buf + n, len - n);
@@ -409,7 +417,7 @@ static int amp_get_param(void *inst, const char *key, char *buf, int len) {
  * when a note arrives — so PLAYER sends them with the first note after a
  * preset loads, before that note sounds. A CC here is the same as turning the
  * knob: it is saved with the set. Numbers Hatchet ignores. */
-enum { AMP_CC_PRESENCE = 9, AMP_CC_LEVEL = 12, AMP_CC_CAB = 14, AMP_CC_WIDTH = 15,
+enum { AMP_CC_PRESENCE = 9, AMP_CC_LEVEL = 12, AMP_CC_CAB = 14, AMP_CC_WIDTH = 15, AMP_CC_ROOM = 16,
        AMP_CC_VOICE = 85, AMP_CC_GAIN = 86, AMP_CC_BASS = 87, AMP_CC_MID = 89, AMP_CC_TREBLE = 90 };
 
 extern "C" void move_audio_fx_on_midi(void *inst, const uint8_t *msg, int len, int source) {
@@ -427,6 +435,7 @@ extern "C" void move_audio_fx_on_midi(void *inst, const uint8_t *msg, int len, i
         case AMP_CC_TREBLE:   key = "treble";   to = pct; break;
         case AMP_CC_PRESENCE: key = "presence"; to = pct; break;
         case AMP_CC_WIDTH:    key = "width";    to = pct; break;
+        case AMP_CC_ROOM:     key = "room";     to = pct; break;
         case AMP_CC_LEVEL:    key = "level";    to = -24.0f + v * 36.0f / 127.0f; break;
         default: return;
     }

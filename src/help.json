@@ -38,7 +38,11 @@
     "Cab: Matched is the",
     "voice's own.",
     "Width: 0 is mono;",
-    "lows stay centred."
+    "lows stay centred.",
+    "Room: the space the",
+    "cab is played in.",
+    "0 is dry; lows stay",
+    "dry."
    ]
   },
   {

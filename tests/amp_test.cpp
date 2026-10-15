@@ -127,6 +127,21 @@ int main(int argc, char **argv) {
       printf("      (Width 50, side under the left ear: 40-90 Hz %.1f dB, 1-4 kHz %.1f dB)\n", band_db(y, 40, 90) - band_db(S, 40, 90), band_db(y, 1000, 4000) - band_db(S, 1000, 4000));
       check(band_db(y, 40, 90) - band_db(S, 40, 90) > 12, "Width: the low end stays in the middle"); }
 
+    /* room: a tail after the note, stereo, the lows left dry, nothing at 0 */
+    { auto chord_then_rest = [&]() { auto x = chord(1.0); x.resize(x.size() + 2 * 44100, 0); return x; };
+      fresh(); auto d = run(chord_then_rest());
+      fresh(); api->set_param(inst, "room", "60"); auto r = run(chord_then_rest());
+      auto tail_db = [&](const std::vector<int16_t> &y) { double e = 0; size_t a0 = 2 * (size_t)(1.08 * 44100), a1 = 2 * (size_t)(1.3 * 44100); for (size_t i = a0; i < a1; i++) e += (double)y[i] * y[i]; return 10 * log10(e / (a1 - a0) + 1e-9); };
+      printf("      (Room 60: the 80-300 ms after the note %.1f dB vs dry %.1f dB; body %+.1f dB)\n", tail_db(r), tail_db(d), rms_db(r, 0) - rms_db(d, 0));
+      check(tail_db(r) > tail_db(d) + 10, "Room: a tail after the note");
+      bool differ = false; for (size_t i = 0; i < r.size(); i += 2) if (r[i] != r[i + 1]) { differ = true; break; }
+      check(differ, "Room: stereo");
+      check(fabs(band_db(r, 40, 100) - band_db(d, 40, 100)) < 0.5, "Room: the lows stay dry");
+      check(rms_db(r, 0) - rms_db(d, 0) < 2.0, "Room 60 adds space, not much level");
+      fresh(); api->set_param(inst, "room", "60"); run(chord(1.0)); api->set_param(inst, "room", "0");
+      std::vector<int16_t> z(2 * 44100, 0); auto y = run(z); bool zero = true; for (size_t i = 2 * 4410; i < y.size(); i++) if (y[i]) zero = false;
+      check(zero, "Room 0: out of the circuit"); }
+
     /* state, names, errors */
     fresh(); api->set_param(inst, "voice", "Lead"); api->set_param(inst, "treble", "77"); api->set_param(inst, "width", "30");
     char st[1024]; api->get_param(inst, "state", st, sizeof st);

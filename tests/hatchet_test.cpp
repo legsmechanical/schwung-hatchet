@@ -325,11 +325,13 @@ int main() {
     { double lo_all = 1e9, hi_all = -1e9; bool repeatable = true;
       for (int note : {40, 52, 64, 74, 81, 88}) {
           fresh(); api->set_param(inst, "loose", "0"); api->set_param(inst, "stroke", "Down Only");   /* up- and downstrokes differ on purpose */
+          if (getenv("NOISE0")) api->set_param(inst, "noise", "0");
           api->set_param(inst, "pickup", "HB Bridge");   /* a NECK pickup really does fade at the top frets: it sits under the 24th */
           double lo = 1e9, hi = -1e9;
           for (int rep = 0; rep < 10; rep++) { midi(0x90, note, 110); render_ms(100); size_t m0 = pcm.size(); render_ms(400);
               double db = 20 * log10(rms(m0) + 1e-9); lo = fmin(lo, db); hi = fmax(hi, db); midi(0x80, note, 0); render_ms(700 + rep * 13); }
           if (hi - lo > 0.5) repeatable = false;
+          if (getenv("SPREAD")) printf("      note %d: picks %.2f dB apart\n", note, hi - lo);
           lo_all = fmin(lo_all, hi); hi_all = fmax(hi_all, hi); }
       check(repeatable, "Loose 0: ten picks of one note are within 0.5 dB of each other, at six places on the neck");
       printf("      (loudest and quietest of those six notes are %.1f dB apart)\n", hi_all - lo_all);

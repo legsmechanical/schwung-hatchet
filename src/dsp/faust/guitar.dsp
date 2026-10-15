@@ -277,7 +277,16 @@ bass(couple) = result, bridgeWave with {
     // every slide arrived in ~30 ms whatever its speed.
     glideNow = max(button("Articulation_Legato"), button("Articulation_Glide"));
     slideRate = ba.if(glideNow > 0.5, 1/(max(0.0002, glideTime)*ma.SR), 128);   // semitones per sample
-    stringSlide = ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.012) : +(slideKey) : quantizeFrets;
+    // A HAMMER-ON OR PULL-OFF DOES NOT TRAVEL. The finger lands on (or leaves)
+    // the new fret and the string's length is the new one at once: no walk
+    // through the frets in between, no settling. Only a slide moves along the
+    // neck. Under 2 ms a fret — what the wrapper sends for a hammer — the pitch
+    // jumps, and smoothWaveguide's 2 ms keeps the delay line from popping.
+    // (It went through the rate-limiter and a 12 ms settle like a slide: a
+    // 9 ms bend through the fret between. Josh: "the hammer-ons and pull offs
+    // are bending pitch. that's not how they work.")
+    hammerMode = glideTime < 0.002;
+    stringSlide = _ <: ba.if(hammerMode, _, (ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.012))) : +(slideKey) : quantizeFrets;
     // What the fretting hand is doing to the pitch — slides, bends, vibrato —
     // and how fast. Moving a finger along or across a string under pressure
     // costs it energy (friction), and a slide clicks over each fret wire.
@@ -288,12 +297,21 @@ bass(couple) = result, bridgeWave with {
     speedOf(x) = x - x' : abs : *(ma.SR) : min(400);                                  // semitones per second
     slideSpeed = speedOf(handTravel + slideKey) : si.smooth(ba.tau2pole(0.004));
     bendSpeed = speedOf(shift) : si.smooth(ba.tau2pole(0.004));
-    fretTick = (floor(key : ratelimit(slideRate) : +(0.5)) != floor(key : ratelimit(slideRate) : +(0.5))') * (glideNow > 0.5);
+    fretTick = (floor(key : ratelimit(slideRate) : +(0.5)) != floor(key : ratelimit(slideRate) : +(0.5))') * (glideNow > 0.5) * (1 - hammerMode);
     // stringSlide = ba.line(articulationLegato * 80/1000*ma.SR) : quantizeFrets;
     tensionBend = en.ar(0.001, 0.25, trigger) * pickSpeed*pickSpeed * 0.20 * looseAmt;   // up to 20 cents
     // a sliding finger's pressure wavers, and so does the pitch it holds
     slideWobble = no.noise : fi.lowpass(1, 9) * 4 * SLIDE_WOBBLE * min(1, slideSpeed/20) * (glideTime >= 0.002) * (0.5 + looseAmt);
-    stringNote = key : stringSlide : +(shift) : clampNote : ot.smoothWaveguide : +(tensionBend + 0.03*rnd(4) + slideWobble);
+    // ⚠ ot.smoothWaveguide is "smoothT60(2 ms)", but onetrick's smoothT60 takes
+    // a TIME CONSTANT (timeScale = 1), so it settled in ~9 ms: every pitch
+    // change that should be instant — a hammer-on, a pull-off, a new note
+    // picked on the same string — slid there. Only a slide keeps it; anything
+    // else gets 0.15 ms, enough to keep the delay line from popping.
+    pitchTau = ba.if((glideNow > 0.5) * (1 - hammerMode), 0.002, 0.00015);
+    // onetrick's smoother, not si.smooth: it snaps to its target when a
+    // sleeping string wakes, where a plain one-pole starts from wherever it was
+    // left (measured: picks at Loose 0 varied by 7 dB up the neck).
+    stringNote = key : stringSlide : +(shift) : clampNote : ot.smoothing.smoothT60(pitchTau) : +(tensionBend + 0.03*rnd(4) + slideWobble);
     stringFreq = ba.midikey2hz(stringNote) * fineTune; // Smooth prevents accidental pops/brightness
     stringLength = pm.f2l(stringFreq)/2;
 

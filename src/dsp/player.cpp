@@ -176,30 +176,45 @@ static int style_by_name(const char *n) {
 typedef struct { const char *name; const char *steps; const char *style; int swing; } pattern_t;
 #include "patterns.h"
 #define N_PATTERNS ((int)(sizeof(kPatterns) / sizeof(kPatterns[0])))
-#define STYLE_PATTERNS 16     /* the most one style may have: the Pattern knob's range */
+/* The Pattern knob is a FIXED list of codes, 1A..4D — the same for every
+ * style — and Groove beside it reads the name ("Gallop"). A list whose
+ * options changed with Style was right in principle, but the hosts read a
+ * module's option lists once, when its editor opens, and the stock host only
+ * refreshes them for tempo-rate settings: Pattern kept the last style's names.
+ * The library (272 patterns) is also past the host's 128 options per enum.
+ * Codes need no refreshing; Groove is a text value read live. */
+#define N_CODES 16
+static const char *kCodes[N_CODES] = {"1A", "1B", "1C", "1D", "2A", "2B", "2C", "2D",
+                                      "3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"};
 #define N_LEGACY ((int)(sizeof(kLegacyPatterns) / sizeof(kLegacyPatterns[0])))
 static int g_pstyle[N_PATTERNS];  /* each pattern's style index, from its name (filled at init) */
 static void resolve_pattern_styles(void) {
     for (int i = 0; i < N_PATTERNS; i++) g_pstyle[i] = style_by_name(kPatterns[i].style);
 }
 
-/* The k-th pattern of a style (its index in kPatterns), counting in table
- * order. A style with none of its own (Literal, Shred-lite, Custom) plays
- * Natural's. */
+/* A style with none of its own (Literal, Shred-lite, Custom) plays Natural's. */
 static int style_has_patterns(int style) {
     for (int i = 0; i < N_PATTERNS; i++) if (g_pstyle[i] == style) return 1;
     return 0;
 }
-static int style_pattern_count(int style) {
-    if (!style_has_patterns(style)) style = S_NATURAL;
-    int n = 0; for (int i = 0; i < N_PATTERNS; i++) n += g_pstyle[i] == style;
-    return n < STYLE_PATTERNS ? n : STYLE_PATTERNS;
+static int library_style(int style) { return style_has_patterns(style) ? style : S_NATURAL; }
+
+/* The pattern a style has under a code (its index in kPatterns), or -1. */
+static int find_code(int style, int code) {
+    style = library_style(style);
+    size_t n = strlen(kCodes[code]);
+    for (int i = 0; i < N_PATTERNS; i++)
+        if (g_pstyle[i] == style && !strncmp(kPatterns[i].name, kCodes[code], n) && kPatterns[i].name[n] == ' ')
+            return i;
+    return -1;
 }
-static int style_pattern(int style, int k) {
-    if (!style_has_patterns(style)) style = S_NATURAL;
-    int last = -1;
-    for (int i = 0; i < N_PATTERNS; i++) if (g_pstyle[i] == style) { last = i; if (k-- == 0) return i; }
-    return last;
+/* A code's place in kCodes from a pattern name ("2B Reverse Gallop" -> 5), or -1. */
+static int code_of(const char *name) {
+    for (int c = 0; c < N_CODES; c++) {
+        size_t n = strlen(kCodes[c]);
+        if (!strncmp(name, kCodes[c], n) && name[n] == ' ') return c;
+    }
+    return -1;
 }
 
 /* ======================================================================== *
@@ -263,7 +278,7 @@ typedef struct { const char *key, *name; Kind kind; int min, max, def; const cha
 static const param_def_t PARAMS[] = {
     {"mode",       "Mode",        K_ENUM,  0,   2,   2, NULL},
     {"style",      "Style",       K_ENUM,  0,   N_STYLES - 1, 0, NULL},
-    {"pattern",    "Pattern",     K_ENUM,  0,   STYLE_PATTERNS - 1, 0, NULL},
+    {"pattern",    "Pattern",     K_ENUM,  0,   N_CODES - 1, 0, NULL},
     {"intensity",  "Intensity",   K_INT,   0, 100,  50, "%"},
     {"swing",      "Swing",       K_INT,   0,  75,   0, "%"},
     {"swing_on",   "Swing On",    K_ENUM,  0,   1,   0, NULL},
@@ -306,7 +321,7 @@ static const char *kStyleOpts[N_STYLES];
 
 static int enum_opts(const char *key, const char *const **opts) {
     static const struct { const char *key; const char *const *opts; int n; } t[] = {
-        {"mode", kModeOpts, 3}, {"style", kStyleOpts, N_STYLES},
+        {"mode", kModeOpts, 3}, {"style", kStyleOpts, N_STYLES}, {"pattern", kCodes, N_CODES},
         {"latch", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
         {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"scale", kScaleOpts, N_SCALES},
         {"voicing", kVoicingOpts, 6}, {"voicing_hi", kVoicingOpts, 6}, {"lift", kOffOn, 2},
@@ -452,8 +467,17 @@ static void apply_style(player_t *p, int style) {
 static void set_value(player_t *p, int i, int v) {
     const param_def_t *d = &PARAMS[i];
     if (!strcmp(d->key, "pattern")) {
-        int n = style_pattern_count(val(p, "style"));
-        if (v >= n) v = n - 1;
+        /* A code the style does not have (2D where groove 2 has A-C, or a 4th
+         * groove) is stepped past, in the direction the knob was going, so
+         * turning it walks the style's own patterns and wraps. */
+        int style = val(p, "style"), cur = p->value[i];
+        if (v < 0) v = 0;
+        if (v > N_CODES - 1) v = N_CODES - 1;
+        if (find_code(style, v) < 0) {
+            int dir = v >= cur ? 1 : -1, c = v;
+            for (int k = 0; k < N_CODES && find_code(style, c) < 0; k++) c = (c + dir + N_CODES) % N_CODES;
+            v = c;
+        }
     }
     if (v < d->min) v = d->min;
     if (v > d->max) v = d->max;
@@ -467,7 +491,7 @@ static void set_value(player_t *p, int i, int v) {
     }
     if (!strcmp(d->key, "pattern")) {
         /* a pattern brings its swing (still editable) */
-        const pattern_t *pt = &kPatterns[style_pattern(val(p, "style"), v)];
+        const pattern_t *pt = &kPatterns[find_code(val(p, "style"), v)];
         p->value[pidx("swing")] = abs(pt->swing);
         p->value[pidx("swing_on")] = pt->swing < 0 ? 1 : 0;
     }
@@ -831,7 +855,7 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
         p->next_step = (int64_t)ceil(now * 4.0 - 1e-9);   /* the transport jumped: rejoin it */
     p->last_beat = now;
 
-    const char *steps = kPatterns[style_pattern(val(p, "style"), val(p, "pattern"))].steps;
+    const char *steps = kPatterns[find_code(val(p, "style"), val(p, "pattern"))].steps;
     int len = (int)strlen(steps);
     int guard = 0;
     while (step_time(p, p->next_step) <= now + 1e-9 && guard++ < 4) {
@@ -953,26 +977,9 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
 }
 
 /* ---- parameters / hierarchy ---- */
-/* The Pattern knob's options are the CURRENT style's patterns, so they change
- * with Style. The UI reads them live (chain_params, plugin first) and shows
- * whatever name get_param returns. module.json (written by tools/dump_params
- * with g_disk set) carries numbered placeholders for the full range, so the
- * host's table admits every index. */
-static int g_disk = 0;
-
 static int param_json(const player_t *p, char *buf, int len, int i) {
     const param_def_t *d = &PARAMS[i];
-    if (!strcmp(d->key, "pattern")) {
-        int n = snprintf(buf, len, "{\"key\":\"pattern\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", d->name);
-        int style = p ? p->value[pidx("style")] : 0;
-        int count = g_disk ? STYLE_PATTERNS : style_pattern_count(style);
-        for (int k = 0; k < count && n < len; k++) {
-            if (g_disk) n += snprintf(buf + n, len - n, "%s\"%d\"", k ? "," : "", k + 1);
-            else n += snprintf(buf + n, len - n, "%s\"%s\"", k ? "," : "", kPatterns[style_pattern(style, k)].name);
-        }
-        if (n < len) n += snprintf(buf + n, len - n, "],\"default\":0}");
-        return n;
-    }
+    (void)p;
     if (d->kind == K_ENUM) {
         const char *const *opts; int no = enum_opts(d->key, &opts);
         int n = snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", d->key, d->name);
@@ -983,11 +990,16 @@ static int param_json(const player_t *p, char *buf, int len, int i) {
     return snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"int\",\"min\":%d,\"max\":%d,\"default\":%d,\"step\":1%s%s%s}",
                     d->key, d->name, d->min, d->max, d->def, d->unit ? ",\"unit\":\"" : "", d->unit ? d->unit : "", d->unit ? "\"" : "");
 }
+/* Groove: read-only text, the current pattern's name — not a parameter (it
+ * is not saved; Style and Pattern are). */
+static const char *kGrooveJson = "{\"key\":\"groove\",\"name\":\"Groove\",\"type\":\"string\"}";
+
 static int build_params_json(const player_t *p, char *buf, int len) {
     int n = snprintf(buf, len, "[");
     for (int i = 0; i < N_PARAMS && n < len - 1024; i++) {
         if (i) n += snprintf(buf + n, len - n, ",");
         n += param_json(p, buf + n, len - n, i);
+        if (!strcmp(PARAMS[i].key, "pattern")) n += snprintf(buf + n, len - n, ",%s", kGrooveJson);
     }
     n += snprintf(buf + n, len - n, "]");
     return n;
@@ -996,7 +1008,7 @@ static int build_params_json(const player_t *p, char *buf, int len) {
 /* Pages. Each parameter is on exactly one page, typed, so the host's table
  * (built from every level) has each once. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
-    {"root",   "HATCHET PLAYER", {"mode", "style", "pattern", "intensity", "swing", "humanize", "latch", NULL}},
+    {"root",   "HATCHET PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "humanize", "latch", NULL}},
     {"song",   "Song",           {"tempo_src", "bpm", "key", "scale", "swing_on", NULL}},
     {"hands",  "Hands",          {"stroke", "voicing", "voicing_hi", "voice_split", "lift", "legato", NULL}},
     {"mute",   "Muting",         {"mute_rule", "mute_dep", "accent", "split", "ghost", "ghost_vel", "choke", "choke_on", NULL}},
@@ -1011,7 +1023,8 @@ static int build_hierarchy(const player_t *p, char *buf, int len) {
         int k = 0;
         for (; kPages[g].keys[k]; k++) {
             if (k) n += snprintf(buf + n, len - n, ",");
-            n += param_json(p, buf + n, len - n, pidx(kPages[g].keys[k]));
+            if (!strcmp(kPages[g].keys[k], "groove")) n += snprintf(buf + n, len - n, "%s", kGrooveJson);
+            else n += param_json(p, buf + n, len - n, pidx(kPages[g].keys[k]));
         }
         if (g == 0)
             for (int s = 1; s < N_PAGES; s++)
@@ -1028,14 +1041,14 @@ static int build_hierarchy(const player_t *p, char *buf, int len) {
  * style's full "Style: 1A Gallop", or a name from before the library
  * ("Maiden Gallop") — those also choose its style. Returns 1 if found. */
 static int choose_pattern(player_t *p, int style, const char *name) {
-    int n = style_pattern_count(style);
-    for (int k = 0; k < n; k++)
-        if (!strcmp(name, kPatterns[style_pattern(style, k)].name)) {
-            if (val(p, "style") != style) set_value(p, pidx("style"), style);
-            set_value(p, pidx("pattern"), k);
-            return 1;
-        }
-    return 0;
+    int c = code_of(name);
+    if (c < 0 && strlen(name) == 2) for (int k = 0; k < N_CODES; k++) if (!strcmp(name, kCodes[k])) c = k;   /* a bare code */
+    if (c < 0) return 0;
+    int g = find_code(style, c);
+    if (g < 0 || (strlen(name) > 2 && strcmp(name, kPatterns[g].name))) return 0;
+    if (val(p, "style") != style) set_value(p, pidx("style"), style);
+    set_value(p, pidx("pattern"), c);
+    return 1;
 }
 static int set_pattern_by_name(player_t *p, const char *v) {
     if (choose_pattern(p, val(p, "style"), v)) return 1;
@@ -1122,9 +1135,13 @@ static void set_param(void *inst, const char *key, const char *v) {
     int i = pidx(key);
     if (i < 0) return;
     if (!strcmp(key, "pattern")) {
+        /* A bare code is the knob's own value (stepped past if the style
+         * lacks it); a name chooses a pattern; a number is an index. */
+        for (int c = 0; c < N_CODES; c++) if (!strcmp(v, kCodes[c])) { set_value(p, i, c); return; }
         if (!set_pattern_by_name(p, v)) set_value(p, i, atoi(v));
         return;
     }
+    if (!strcmp(key, "groove")) return;                 /* read-only */
     if (PARAMS[i].kind == K_ENUM) {
         const char *const *opts; int no = enum_opts(key, &opts);
         for (int k = 0; k < no; k++) if (!strcmp(v, opts[k])) { set_value(p, i, k); goto done; }
@@ -1141,7 +1158,7 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
     if (!strcmp(key, "chain_params")) return build_params_json(p, buf, len);
     if (!strcmp(key, "state")) {
         int n = snprintf(buf, len, "{\"v\":4,\"sty\":\"%s\",\"pat\":\"%s\"", kStyles[val(p, "style")].name,
-                         kPatterns[style_pattern(val(p, "style"), val(p, "pattern"))].name);
+                         kPatterns[find_code(val(p, "style"), val(p, "pattern"))].name);
         for (int i = 0; i < N_PARAMS; i++)
             if (strcmp(PARAMS[i].key, "style") && strcmp(PARAMS[i].key, "pattern"))
                 n += snprintf(buf + n, len - n, ",\"%s\":%d", PARAMS[i].key, p->value[i]);
@@ -1162,10 +1179,15 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
         return snprintf(buf, len, "%s %s", names[p->root], tables[p->steps]);
     }
     if (!strcmp(key, "tempo_now")) return snprintf(buf, len, "%.1f", tempo(p));
+    /* Groove: the name of what Pattern is on (read-only) */
+    if (!strcmp(key, "groove")) {
+        const char *nm = kPatterns[find_code(val(p, "style"), val(p, "pattern"))].name;
+        return snprintf(buf, len, "%s", nm + strlen(kCodes[val(p, "pattern")]) + 1);
+    }
     int i = pidx(key);
     if (i < 0) return -1;
     /* the pattern by its name: the UI shows what this returns as-is */
-    if (!strcmp(key, "pattern")) return snprintf(buf, len, "%s", kPatterns[style_pattern(val(p, "style"), p->value[i])].name);
+    if (!strcmp(key, "pattern")) return snprintf(buf, len, "%s", kCodes[p->value[i]]);
     return snprintf(buf, len, "%d", p->value[i]);
 }
 

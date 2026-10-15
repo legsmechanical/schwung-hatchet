@@ -22,6 +22,11 @@ static std::vector<Ev> evs;
 static host_api_v1_t host;
 
 static void check(bool ok, const char *what) { printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) fails++; }
+/* Pattern (a code) and Groove (its name), as the screen shows them: "1B Gallop" */
+static void full_pattern(char *out, int len) {
+    char c[16], g[64]; api->get_param(inst, "pattern", c, sizeof c); api->get_param(inst, "groove", g, sizeof g);
+    snprintf(out, len, "%s %s", c, g);
+}
 static void fresh(bool transport = true) {
     if (inst) api->destroy_instance(inst);
     inst = api->create_instance(NULL, NULL); evs.clear();
@@ -147,48 +152,51 @@ int main() {
         char full[96]; snprintf(full, sizeof full, "%s: %s", kPatterns[i].style, kPatterns[i].name);
         fresh(); api->set_param(inst, "pattern", full); chord_on({52, 56, 59, 64}); run(4.0);
         chord_off({52, 56, 59, 64}); run(0.5);
-        char b[64]; api->get_param(inst, "pattern", b, sizeof b);
+        char b[64]; full_pattern(b, sizeof b);
         if (strcmp(b, kPatterns[i].name) || count(0x90) == 0 || !balanced()) { printf("FAIL  pattern %s\n", full); fails++; }
     }
     check(true, "every pattern of every style can be chosen, plays and releases cleanly (failures listed above)");
     { int few = 0, many = 0;
       for (int st = 0; st < N_STYLES; st++) { int n = 0; for (int i = 0; i < N_PATTERNS; i++) n += g_pstyle[i] == st;
           if (n == 0 && st != S_LITERAL && st != S_SHRED && st != S_CUSTOM) few++;
-          if (n > 0 && n < 6) few++; if (n > STYLE_PATTERNS) many++; }
+          if (n > 0 && n < 6) few++; if (n > N_CODES) many++; }
       for (int i = 0; i < N_PATTERNS; i++) if (g_pstyle[i] < 0) many++;
       check(few == 0 && many == 0, "the library: every genre style has 6+ patterns, none more than the knob holds, all on real styles"); }
 
     fresh(); api->set_param(inst, "style", "Stax"); api->set_param(inst, "pattern", "2A Picked Figure"); api->set_param(inst, "swing", "33"); api->set_param(inst, "mute_dep", "77");
     char st[2048]; api->get_param(inst, "state", st, sizeof st);
     fresh(); api->set_param(inst, "state", st); char b[64], b2[64];
-    api->get_param(inst, "pattern", b, sizeof b); api->get_param(inst, "swing", b2, sizeof b2); int sw = atoi(b2);
+    full_pattern(b, sizeof b); api->get_param(inst, "swing", b2, sizeof b2); int sw = atoi(b2);
     api->get_param(inst, "mute_dep", b2, sizeof b2);
     check(!strcmp(b, "2A Picked Figure") && val((player_t *)inst, "style") == S_STAX && sw == 33 && atoi(b2) == 77, "state: style, pattern, and a swing and chug depth edited after them, all come back");
-    fresh(); api->set_param(inst, "state", "{\"mode\":1,\"pattern\":3}"); api->get_param(inst, "mode", b, sizeof b); api->get_param(inst, "pattern", b2, sizeof b2);
+    fresh(); api->set_param(inst, "state", "{\"mode\":1,\"pattern\":3}"); api->get_param(inst, "mode", b, sizeof b); full_pattern(b2, sizeof b2);
     check(atoi(b) == 2, "a state saved before Shape existed: its Play mode loads as Pattern");
     check(val((player_t *)inst, "style") == S_POPPUNK && !strcmp(b2, "1A 16th Down-Up"), "... and its pattern (Buzzcocks 16ths) loads as Pop-Punk's 1A 16th Down-Up");
-    fresh(); api->set_param(inst, "state", "{\"v\":2,\"mode\":2,\"link\":1,\"pattern\":18,\"style\":15,\"mute_dep\":66}"); api->get_param(inst, "pattern", b, sizeof b);
+    fresh(); api->set_param(inst, "state", "{\"v\":2,\"mode\":2,\"link\":1,\"pattern\":18,\"style\":15,\"mute_dep\":66}"); full_pattern(b, sizeof b);
     check(val((player_t *)inst, "style") == S_NWOBHM && !strcmp(b, "1A Gallop") && val((player_t *)inst, "mute_dep") == 66, "a v2 state (Maiden Gallop, an edited mute depth) loads as NWOBHM: 1A Gallop, its edit kept");
-    fresh(); api->set_param(inst, "state", "{\"v\":3,\"mode\":2,\"style\":15,\"pattern\":1}"); api->get_param(inst, "pattern", b, sizeof b);
+    fresh(); api->set_param(inst, "state", "{\"v\":3,\"mode\":2,\"style\":15,\"pattern\":1}"); full_pattern(b, sizeof b);
     check(val((player_t *)inst, "style") == S_NWOBHM && !strcmp(b, "2A Chug & Accents"), "a v3 state (old style list, NWOBHM's 2nd pattern) loads as NWOBHM: 2A Chug & Accents");
     fresh(); api->set_param(inst, "style", "Thrash"); api->set_param(inst, "pattern", "2B Reverse Gallop"); api->get_param(inst, "state", st, sizeof st);
-    fresh(); api->set_param(inst, "state", st); api->get_param(inst, "pattern", b, sizeof b);
+    fresh(); api->set_param(inst, "state", st); full_pattern(b, sizeof b);
     check(val((player_t *)inst, "style") == S_THRASH && !strcmp(b, "2B Reverse Gallop"), "state saves style and pattern by name (a new style's pattern comes back)");
 
     /* ---- Style -> Pattern ---- */
-    fresh(); api->set_param(inst, "style", "Hard Rock"); api->get_param(inst, "pattern", b, sizeof b);
+    fresh(); api->set_param(inst, "style", "Hard Rock"); full_pattern(b, sizeof b);
     check(!strcmp(b, "1A Riff with Rests"), "choosing a style picks its first pattern, shown by code and name");
     { char cp[16384]; api->get_param(inst, "chain_params", cp, sizeof cp);
-      check(strstr(cp, "\"options\":[\"1A Riff with Rests\",\"1B Riff with Rests\",\"1C Riff with Rests\",\"2A Ring Out\"") != NULL
-            && strstr(cp, "\"4C Pedal Chug\"]") != NULL && strstr(cp, "Gallop") == NULL, "the Pattern knob lists only the style's own patterns, in order"); }
-    api->set_param(inst, "pattern", "2"); api->get_param(inst, "pattern", b, sizeof b); check(!strcmp(b, "1C Riff with Rests"), "Pattern by index within the style");
+      check(strstr(cp, "\"key\":\"pattern\",\"name\":\"Pattern\",\"type\":\"enum\",\"options\":[\"1A\",\"1B\",\"1C\",\"1D\",\"2A\"") != NULL
+            && strstr(cp, "\"4D\"]") != NULL && strstr(cp, "Gallop") == NULL, "Pattern's options are the fixed codes 1A-4D, the same for every style");
+      check(strstr(cp, "\"key\":\"groove\",\"name\":\"Groove\",\"type\":\"string\"") != NULL, "Groove is a read-only text line beside it"); }
+    api->set_param(inst, "pattern", "2"); full_pattern(b, sizeof b); check(!strcmp(b, "1C Riff with Rests"), "Pattern by code index; Groove names it");
+    api->set_param(inst, "pattern", "1D"); full_pattern(b, sizeof b); check(!strcmp(b, "2A Ring Out"), "turning past a code the style lacks (1D) lands on its next pattern (2A)");
+    api->set_param(inst, "pattern", "1D"); full_pattern(b, sizeof b); check(!strcmp(b, "1C Riff with Rests"), "... and turning back from 2A lands on 1C");
+    api->set_param(inst, "pattern", "4C"); api->set_param(inst, "pattern", "4D"); full_pattern(b, sizeof b); check(!strcmp(b, "1A Riff with Rests"), "past its last (4C) it wraps to 1A");
     api->set_param(inst, "pattern", "3A Shuffle"); api->get_param(inst, "swing", b, sizeof b);
     check(atoi(b) == 66 && val((player_t *)inst, "swing_on") == 1, "a pattern brings its swing (3A Shuffle: a shuffle)");
-    api->set_param(inst, "pattern", "15"); api->get_param(inst, "pattern", b, sizeof b); check(!strcmp(b, "4C Pedal Chug"), "an index past the style's patterns stops at its last");
-    fresh(); api->set_param(inst, "style", "Shred-lite"); api->get_param(inst, "pattern", b, sizeof b); check(!strcmp(b, "1A Downstrums"), "a style with no patterns of its own plays Natural's");
-    api->set_param(inst, "pattern", "NWOBHM: 1A Gallop"); api->get_param(inst, "pattern", b, sizeof b);
+    fresh(); api->set_param(inst, "style", "Shred-lite"); full_pattern(b, sizeof b); check(!strcmp(b, "1A Downstrums"), "a style with no patterns of its own plays Natural's");
+    api->set_param(inst, "pattern", "NWOBHM: 1A Gallop"); full_pattern(b, sizeof b);
     check(val((player_t *)inst, "style") == S_NWOBHM && !strcmp(b, "1A Gallop"), "a full \"Style: Pattern\" name chooses both");
-    api->set_param(inst, "pattern", "Maiden Gallop"); api->get_param(inst, "pattern", b, sizeof b);
+    api->set_param(inst, "pattern", "Maiden Gallop"); full_pattern(b, sizeof b);
     check(!strcmp(b, "1A Gallop"), "an old pattern name still works");
 
     fresh(); api->set_param(inst, "pattern", "Punk 8ths"); api->set_param(inst, "voicing", "Power 5");
@@ -324,7 +332,7 @@ int main() {
 
     { char big[65536]; int n = api->get_param(inst, "ui_hierarchy", big, sizeof big); int keys = 0;
       for (const char *q = big; (q = strstr(q, "\"key\":")); q++) keys++;
-      check(n > 0 && n < (int)sizeof big && keys == N_PARAMS, "ui_hierarchy: every parameter, typed, exactly once"); }
+      check(n > 0 && n < (int)sizeof big && keys == N_PARAMS + 1, "ui_hierarchy: every parameter, typed, exactly once, plus the Groove readout"); }
 
     printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;

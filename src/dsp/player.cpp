@@ -107,47 +107,47 @@ enum { RANGE_LOW = 64, RANGE_HIGH = 110 };
 static const char *kStyleBase =
     "ring=0 stroke=0 strum=1 strum_spd=50 strum_rng=0 up_rng=0 roll=0 voicing=0 voicing_hi=0 voice_split=60 lift=0 drones=0 "
     "mute_dep=55 mute_rule=0 accent=100 split=52 ghost=0 ghost_vel=55 choke=0 choke_on=0 "
-    "legato=1 handpos=1 position=0 vib=0 vib_rate=5 vib_dly=300";
+    "legato=1 handpos=1 position=0 vib=0 vib_rate=5 vib_dly=300 vel_bite=30";
 static const struct { const char *name, *set; } kStyles[] = {
     {"Natural",        ""},
-    {"Literal",        "stroke=1 strum=0 legato=0 handpos=0"},
+    {"Literal",        "stroke=1 strum=0 legato=0 handpos=0 vel_bite=0"},
     /* punk */
-    {"Punk",           "stroke=1 strum_spd=85 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=96 mute_dep=60 legato=0"},
-    {"Hardcore",       "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=108 mute_dep=72 legato=0"},
-    {"Pop-Punk",       "stroke=3 strum_spd=75 voicing=2 voice_split=60 mute_rule=1 accent=90 mute_dep=50 legato=0"},
+    {"Punk",           "stroke=1 strum_spd=85 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=96 mute_dep=60 legato=0 vel_bite=60"},
+    {"Hardcore",       "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=60 mute_rule=1 accent=108 mute_dep=72 legato=0 vel_bite=70"},
+    {"Pop-Punk",       "stroke=3 strum_spd=75 voicing=2 voice_split=60 mute_rule=1 accent=90 mute_dep=50 legato=0 vel_bite=50"},
     /* post-punk */
-    {"Angular",        "stroke=3 strum_rng=2 position=1 voicing=3 voice_split=72 choke=80 choke_on=1 ghost=1 ghost_vel=60 legato=0"},
-    {"Atmospheric",    "stroke=2 roll=35 ring=70 position=1 voicing=3 voice_split=76 vib=15 vib_dly=400 drones=1"},
-    {"Motorik",        "stroke=1 strum_spd=80 strum_rng=2 mute_rule=1 accent=100 mute_dep=45 position=1 legato=0"},
+    {"Angular",        "stroke=3 strum_rng=2 position=1 voicing=3 voice_split=72 choke=80 choke_on=1 ghost=1 ghost_vel=60 legato=0 vel_bite=40"},
+    {"Atmospheric",    "stroke=2 roll=35 ring=70 position=1 voicing=3 voice_split=76 vib=15 vib_dly=400 drones=1 vel_bite=20"},
+    {"Motorik",        "stroke=1 strum_spd=80 strum_rng=2 mute_rule=1 accent=100 mute_dep=45 position=1 legato=0 vel_bite=30"},
     /* new wave */
-    {"New Wave",       "stroke=2 strum_spd=70 strum_rng=2 mute_rule=1 accent=95 mute_dep=40 position=1 lift=1"},
-    {"Skank",          "stroke=2 strum_rng=2 up_rng=1 choke=90 position=1 lift=1"},
-    {"Nervous",        "stroke=3 strum_spd=80 strum_rng=2 ghost=1 ghost_vel=65 choke=60 choke_on=1 position=1 lift=1"},
+    {"New Wave",       "stroke=2 strum_spd=70 strum_rng=2 mute_rule=1 accent=95 mute_dep=40 position=1 lift=1 vel_bite=35"},
+    {"Skank",          "stroke=2 strum_rng=2 up_rng=1 choke=90 position=1 lift=1 vel_bite=30"},
+    {"Nervous",        "stroke=3 strum_spd=80 strum_rng=2 ghost=1 ghost_vel=65 choke=60 choke_on=1 position=1 lift=1 vel_bite=40"},
     /* goth */
-    {"Goth",           "stroke=3 roll=12 ring=80 position=1 vib=10 drones=1"},
-    {"Ethereal",       "stroke=2 roll=60 ring=100 position=1 vib=20 vib_dly=500 drones=1"},
+    {"Goth",           "stroke=3 roll=12 ring=80 position=1 vib=10 drones=1 vel_bite=25"},
+    {"Ethereal",       "stroke=2 roll=60 ring=100 position=1 vib=20 vib_dly=500 drones=1 vel_bite=15"},
     /* indie */
-    {"Jangle",         "stroke=3 roll=25 ring=60 strum_spd=55 drones=1"},
-    {"Garage",         "stroke=2 strum_spd=75 voicing=1 voice_split=72 mute_rule=1 accent=100 mute_dep=45 legato=0"},
-    {"Loud-Quiet",     "stroke=2 strum_spd=70 mute_rule=1 accent=85 mute_dep=80"},
-    {"Shoegaze",       "stroke=2 roll=20 ring=100 strum_spd=40 vib=25 vib_rate=4 vib_dly=0 drones=1"},
+    {"Jangle",         "stroke=3 roll=25 ring=60 strum_spd=55 drones=1 vel_bite=25"},
+    {"Garage",         "stroke=2 strum_spd=75 voicing=1 voice_split=72 mute_rule=1 accent=100 mute_dep=45 legato=0 vel_bite=55"},
+    {"Loud-Quiet",     "stroke=2 strum_spd=70 mute_rule=1 accent=85 mute_dep=80 vel_bite=70"},
+    {"Shoegaze",       "stroke=2 roll=20 ring=100 strum_spd=40 vib=25 vib_rate=4 vib_dly=0 drones=1 vel_bite=20"},
     /* classic metal */
-    {"NWOBHM",         "stroke=0 strum_spd=85 strum_rng=1 voicing=1 voice_split=55 mute_rule=2 split=55 accent=100 mute_dep=75 vib=35 vib_rate=6 vib_dly=250 voicing_hi=4"},
-    {"Doom",           "stroke=1 strum_spd=60 strum_rng=1 voicing=2 voice_split=57 ring=40 vib=40 vib_dly=300"},
-    {"Speed Metal",    "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=55 accent=95 mute_dep=70 vib=30"},
-    {"Thrash",         "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=57 accent=100 mute_dep=78 legato=0 vib=30 vib_rate=7"},
+    {"NWOBHM",         "stroke=0 strum_spd=85 strum_rng=1 voicing=1 voice_split=55 mute_rule=2 split=55 accent=100 mute_dep=75 vib=35 vib_rate=6 vib_dly=250 voicing_hi=4 vel_bite=50"},
+    {"Doom",           "stroke=1 strum_spd=60 strum_rng=1 voicing=2 voice_split=57 ring=40 vib=40 vib_dly=300 vel_bite=40"},
+    {"Speed Metal",    "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=55 accent=95 mute_dep=70 vib=30 vel_bite=60"},
+    {"Thrash",         "stroke=1 strum_spd=95 strum_rng=1 voicing=2 voice_split=57 mute_rule=2 split=57 accent=100 mute_dep=78 legato=0 vib=30 vib_rate=7 vel_bite=65"},
     /* soul */
-    {"Stax",           "stroke=3 strum_rng=2 choke=110 choke_on=1 position=1 vib=12 vib_dly=350 voicing_hi=5 voice_split=60"},
-    {"Motown",         "stroke=3 strum_spd=85 strum_rng=2 choke=70 choke_on=1 position=1 lift=1"},
-    {"Chicken Scratch","stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=75 choke=50 position=1 lift=1"},
-    {"Funk",           "stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=70 choke=45 position=1 lift=1"},
-    {"Afrobeat",       "stroke=3 strum_spd=95 strum_rng=2 ghost=1 ghost_vel=60 choke=40 position=1 lift=1 mute_dep=45"},
-    {"Minneapolis",    "stroke=3 strum_spd=85 strum_rng=2 ghost=1 ghost_vel=65 choke=55 choke_on=1 position=1 lift=1"},
+    {"Stax",           "stroke=3 strum_rng=2 choke=110 choke_on=1 position=1 vib=12 vib_dly=350 voicing_hi=5 voice_split=60 vel_bite=15"},
+    {"Motown",         "stroke=3 strum_spd=85 strum_rng=2 choke=70 choke_on=1 position=1 lift=1 vel_bite=15"},
+    {"Chicken Scratch","stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=75 choke=50 position=1 lift=1 vel_bite=25"},
+    {"Funk",           "stroke=3 strum_spd=90 strum_rng=2 ghost=1 ghost_vel=70 choke=45 position=1 lift=1 vel_bite=30"},
+    {"Afrobeat",       "stroke=3 strum_spd=95 strum_rng=2 ghost=1 ghost_vel=60 choke=40 position=1 lift=1 mute_dep=45 vel_bite=25"},
+    {"Minneapolis",    "stroke=3 strum_spd=85 strum_rng=2 ghost=1 ghost_vel=65 choke=55 choke_on=1 position=1 lift=1 vel_bite=35"},
     /* hard rock */
-    {"Hard Rock",      "stroke=0 strum_spd=70 voicing=2 voice_split=55 ring=35 vib=25 vib_rate=6"},
-    {"Arena",          "stroke=2 strum_spd=50 voicing=2 voice_split=55 ring=60 vib=30"},
-    {"Glam",           "stroke=0 strum_spd=65 voicing=2 voice_split=55 ring=40 vib=20"},
-    {"Shred-lite",     "stroke=0 voicing=2 voice_split=52 position=1 vib=40 vib_rate=7 vib_dly=200"},
+    {"Hard Rock",      "stroke=0 strum_spd=70 voicing=2 voice_split=55 ring=35 vib=25 vib_rate=6 vel_bite=50"},
+    {"Arena",          "stroke=2 strum_spd=50 voicing=2 voice_split=55 ring=60 vib=30 vel_bite=45"},
+    {"Glam",           "stroke=0 strum_spd=65 voicing=2 voice_split=55 ring=40 vib=20 vel_bite=50"},
+    {"Shred-lite",     "stroke=0 voicing=2 voice_split=52 position=1 vib=40 vib_rate=7 vib_dly=200 vel_bite=40"},
     {"Custom",         NULL},
 };
 #define N_STYLES ((int)(sizeof(kStyles) / sizeof(kStyles[0])))
@@ -349,7 +349,7 @@ static const struct { const char *key; int cc; Scale7 how; } kFeel[] = {
     {"roll", CC_ROLL, V_ROLL},              {"ring", CC_RING, V_PCT},          {"vib_rate", CC_VIB_RATE, V_RATE},
     {"vib_dly", CC_VIB_DELAY, V_DELAY},     {"position", CC_POSITION, V_ONOFF}, {"strum_rng", CC_STRUM_RANGE, V_RANGE},
     {"up_rng", CC_UP_RANGE, V_ONOFF},       {"legato", CC_LEGATO, V_ONOFF},    {"handpos", CC_HAND_POS, V_ONOFF},
-    {"strum", CC_STRUM, V_ONOFF},
+    {"strum", CC_STRUM, V_ONOFF},           {"vel_bite", 63, V_PCT},
 };
 #define N_FEEL ((int)(sizeof(kFeel) / sizeof(kFeel[0])))
 
@@ -427,6 +427,8 @@ typedef struct {
     uint32_t guitar_dirty;
     int      amp_pending;                     /* send the amp settings with the next note */
     int      preset;                          /* the built-in preset last loaded, -1 none */
+    int      play_g;                          /* the pattern PLAYING (kPatterns index): a new
+                                                 Style or Pattern takes over at the next bar */
     /* key */
     int      root, steps;                     /* -1 = no key / no seven-note scale  */
     int      info_tick;
@@ -852,6 +854,7 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
         /* With the transport running the pattern stays on the bar and picks up
          * at the next 16th; without it, it starts from its top on the press. */
         p->playing = 1;
+        p->play_g = find_code(val(p, "style"), val(p, "pattern"));   /* a new start takes the new pattern at once */
         if (transport) p->next_step = (int64_t)ceil(bp * 4.0 - 1e-9);
         else { p->free_beat = 0.0; p->next_step = 0; }
     }
@@ -860,10 +863,13 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
         p->next_step = (int64_t)ceil(now * 4.0 - 1e-9);   /* the transport jumped: rejoin it */
     p->last_beat = now;
 
-    const char *steps = kPatterns[find_code(val(p, "style"), val(p, "pattern"))].steps;
-    int len = (int)strlen(steps);
     int guard = 0;
     while (step_time(p, p->next_step) <= now + 1e-9 && guard++ < 4) {
+        /* A Style or Pattern change made while playing waits for the bar line,
+         * as a clip launch does: switching mid-bar sounded like a mistake. */
+        if ((p->next_step & 15) == 0 || p->play_g < 0) p->play_g = find_code(val(p, "style"), val(p, "pattern"));
+        const char *steps = kPatterns[p->play_g].steps;
+        int len = (int)strlen(steps);
         char t = steps[p->next_step % len];
         if (t == '.' && val(p, "intensity") > 50 && (p->next_step & 1) && strchr("DUdu", steps[(p->next_step + len - 1) % len])
             && rnd01(p) < (val(p, "intensity") - 50) / 100.0f)

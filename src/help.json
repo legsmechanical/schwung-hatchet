@@ -1,0 +1,130 @@
+{
+ "title": "HATCHET PLAYER",
+ "children": [
+  {
+   "title": "Overview",
+   "lines": [
+    "A guitarist for",
+    "HATCHET. Put it in",
+    "front of HATCHET.",
+    "",
+    "Mode Shape: you",
+    "play, it plays it",
+    "the way the Style",
+    "would.",
+    "Mode Pattern: hold a",
+    "chord, it plays.",
+    "Mode Off: notes pass",
+    "straight through."
+   ]
+  },
+  {
+   "title": "Styles",
+   "lines": [
+    "Punk to metal, goth,",
+    "indie, soul, funk.",
+    "A style sets how it",
+    "strums, voices,",
+    "mutes and picks, and",
+    "the guitar's feel."
+   ]
+  },
+  {
+   "title": "Patterns",
+   "lines": [
+    "Each style has its",
+    "own patterns:",
+    "1A 1B 1C = groove 1,",
+    "A main, B busier,",
+    "C sparser, D a",
+    "break. Groove shows",
+    "its name.",
+    "",
+    "A change while it",
+    "plays waits for the",
+    "next bar."
+   ]
+  },
+  {
+   "title": "Presets",
+   "lines": [
+    "Presets page: a",
+    "whole rig. Style,",
+    "pattern, the guitar",
+    "and HATCHET AMP's",
+    "sound.",
+    "",
+    "The amp changes with",
+    "the first note you",
+    "play after loading."
+   ]
+  },
+  {
+   "title": "Controls",
+   "children": [
+    {
+     "title": "Main",
+     "lines": [
+      "Intensity: below 50",
+      "thins weak hits,",
+      "above it adds",
+      "upstrokes.",
+      "Swing, Humanize.",
+      "Latch: keeps playing",
+      "after you let go."
+     ]
+    },
+    {
+     "title": "Song",
+     "lines": [
+      "Tempo From: Host or",
+      "Manual.",
+      "Key: Host follows",
+      "the set's key; or",
+      "pick one. Harmonies",
+      "use it."
+     ]
+    },
+    {
+     "title": "Hands",
+     "lines": [
+      "Picking: Alternate,",
+      "Down Only, Beat",
+      "8ths, Beat 16ths.",
+      "Voicing: power",
+      "chords, octaves,",
+      "3rds, 6ths.",
+      "Lift Chords, Legato."
+     ]
+    },
+    {
+     "title": "Muting",
+     "lines": [
+      "Mute Rule: soft or",
+      "low notes muted.",
+      "Chug Depth.",
+      "Ghosts: soft hits",
+      "are dead notes.",
+      "Stab Length,",
+      "Stab On."
+     ]
+    }
+   ]
+  },
+  {
+   "title": "dAVEBOx",
+   "lines": [
+    "Use Position Post.",
+    "",
+    "dAVEBOx records",
+    "notes, not CCs. In",
+    "Pre, a recording",
+    "loses the strokes,",
+    "mutes and slides.",
+    "In Post they are",
+    "played fresh each",
+    "time."
+   ]
+  }
+ ]
+}

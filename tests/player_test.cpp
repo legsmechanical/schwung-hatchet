@@ -328,6 +328,21 @@ int main() {
           api->get_param(inst, "preset_name", b3, sizeof b3); if (strcmp(b3, kPresets[j].name)) { printf("FAIL  preset %s\n", kPresets[j].name); fails++; } }
       check(true, "every built-in preset loads (failures listed above)"); }
 
+    /* ---- a change made while playing waits for the bar line ---- */
+    fresh(); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(1.5);
+    api->set_param(inst, "pattern", "2A");                 /* Off-beat Stabs: one hit per beat, on its "and" */
+    size_t mq = evs.size(); run(2.4);                        /* to beat 3.9: still the old bar */
+    { std::vector<double> hb; for (size_t i = mq; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && (hb.empty() || evs[i].beat - hb.back() > 0.05)) hb.push_back(evs[i].beat);
+      bool eighths = hb.size() >= 4; for (size_t i = 1; i < hb.size(); i++) if (fabs(hb[i] - hb[i - 1] - 0.5) > 0.05) eighths = false;
+      check(eighths, "changing Pattern mid-bar: the rest of the bar keeps the old pattern's eighths"); }
+    mq = evs.size(); run(2.0);
+    { std::vector<double> hb; for (size_t i = mq; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && (hb.empty() || evs[i].beat - hb.back() > 0.05)) hb.push_back(evs[i].beat);
+      bool stabs = hb.size() >= 2 && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05 && fabs(hb[1] - hb[0] - 1.0) < 0.05;
+      check(stabs, "... and from the bar line it plays the new one (a stab on each beat's \"and\")"); }
+    chord_off(E); run(0.5);
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Thrash"); run(0.1);
+    check(last_cc(63) == (65 * 127 + 50) / 100, "a style sends its Vel Bite (Thrash: 65)");
+
     /* ---- the song, from the host ---- */
     fresh(); char kn[64];
     api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "Off"), "Key Host, a host that does not provide it (dAVEBOx today): no key");

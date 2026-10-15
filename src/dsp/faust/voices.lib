@@ -1,4 +1,4 @@
-// HATCHET AMP — the five amps, built from Guitarix's tube stages and tone
+// Hatchet AMP — the five amps, built from Guitarix's tube stages and tone
 // stacks (guitarix.lib, tonestack.dsp: GPL-2.0-or-later, Hermann Meyer, James
 // Warden, Andreas Degert, Pete Shorthose; see src/dsp/gx/COPYING.guitarix).
 // The stage constants are Guitarix's own (gxamp.dsp, gxamp3, gxamp7, gxamp8,

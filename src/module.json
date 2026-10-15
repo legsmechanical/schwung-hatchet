@@ -1,6 +1,6 @@
 {
   "id": "hatchet-amp",
-  "name": "HATCHET AMP",
+  "name": "Hatchet AMP",
   "abbrev": "HAMP",
   "version": "0.2.1",
   "description": "A light guitar amp and cabinet built from Guitarix's tube, tone-stack and cabinet models: Clean (Twin), Chime (AC30), Crunch (JCM800), Lead (Soldano), Metal (boosted high gain), each with its matched cabinet, plus Width that keeps the low end in the middle.",
@@ -118,7 +118,7 @@
       "modes": null,
       "levels": {
         "root": {
-          "label": "HATCHET AMP",
+          "label": "Hatchet AMP",
           "params": [
             {
               "key": "voice",

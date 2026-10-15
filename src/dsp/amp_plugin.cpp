@@ -1,6 +1,6 @@
 /*
- * HATCHET AMP — a light guitar amp and speaker cabinet for Schwung / Move. An
- * audio_fx, built to sit behind HATCHET (but any guitar works).
+ * Hatchet AMP — a light guitar amp and speaker cabinet for Schwung / Move. An
+ * audio_fx, built to sit behind Hatchet (but any guitar works).
  *
  * The amps are Guitarix's (https://guitarix.org; GPL-2.0-or-later): its
  * triode and 6V6 models (table lookups, src/dsp/gx/valve.h), its tone-stack
@@ -45,7 +45,7 @@
 /* ======================================================================== *
  *  Parameters
  * ======================================================================== */
-/* Five amps for the genres HATCHET PLAYER plays:
+/* Five amps for the genres Hatchet PLAYER plays:
  *   Clean   a Twin             soul, new wave, clean indie and goth
  *   Chime   an AC30 top boost  jangle, post-punk, new wave
  *   Crunch  a JCM800           punk, hard rock, classic metal rhythm
@@ -361,7 +361,7 @@ static int build_params(char *buf, int len) {
 }
 /* One page. The eight knobs are the amp; Width is in the list below them. */
 static int build_hierarchy(char *buf, int len) {
-    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{\"root\":{\"label\":\"HATCHET AMP\",\"params\":");
+    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{\"root\":{\"label\":\"Hatchet AMP\",\"params\":");
     n += build_params(buf + n, len - n);
     return n + snprintf(buf + n, len - n, ",\"knobs\":[\"voice\",\"gain\",\"bass\",\"mid\",\"treble\",\"presence\",\"cab\",\"level\"]}}}");
 }
@@ -392,7 +392,7 @@ static int amp_get_param(void *inst, const char *key, char *buf, int len) {
     if (!a || !key || !buf || len <= 0) return -1;
     if (!strcmp(key, "ui_hierarchy")) return build_hierarchy(buf, len);
     if (!strcmp(key, "chain_params")) return build_params(buf, len);
-    if (!strcmp(key, "name")) return snprintf(buf, len, "HATCHET AMP");
+    if (!strcmp(key, "name")) return snprintf(buf, len, "Hatchet AMP");
     if (!strcmp(key, "state")) {
         int n = snprintf(buf, len, "{");
         for (int i = 0; i < N_PARAMS; i++) n += snprintf(buf + n, len - n, "%s\"%s\":%g", i ? "," : "", PARAMS[i].key, a->value[i]);
@@ -404,11 +404,11 @@ static int amp_get_param(void *inst, const char *key, char *buf, int len) {
     return snprintf(buf, len, "%g", a->value[i]);
 }
 
-/* MIDI: HATCHET PLAYER's presets set the amp with these CCs. Both hosts give
+/* MIDI: Hatchet PLAYER's presets set the amp with these CCs. Both hosts give
  * an audio effect, through move_audio_fx_on_midi, what a MIDI effect returns
  * when a note arrives — so PLAYER sends them with the first note after a
  * preset loads, before that note sounds. A CC here is the same as turning the
- * knob: it is saved with the set. Numbers HATCHET ignores. */
+ * knob: it is saved with the set. Numbers Hatchet ignores. */
 enum { AMP_CC_PRESENCE = 9, AMP_CC_LEVEL = 12, AMP_CC_CAB = 14, AMP_CC_WIDTH = 15,
        AMP_CC_VOICE = 85, AMP_CC_GAIN = 86, AMP_CC_BASS = 87, AMP_CC_MID = 89, AMP_CC_TREBLE = 90 };
 

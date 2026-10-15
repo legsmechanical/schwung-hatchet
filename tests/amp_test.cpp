@@ -1,6 +1,6 @@
-/* Native checks on HATCHET AMP. They test the AUDIO, not the readback: a knob
+/* Native checks on Hatchet AMP. They test the AUDIO, not the readback: a knob
  * that reads back correctly and changes nothing is the failure these exist
- * to catch. The input is HATCHET strumming chords, at its level (-6 dBFS peak).
+ * to catch. The input is Hatchet strumming chords, at its level (-6 dBFS peak).
  *   build/amp_test [calibrate]   — calibrate prints each voice's level */
 #include "../src/dsp/amp_plugin.cpp"
 #include <vector>
@@ -9,7 +9,7 @@
 static audio_fx_api_v2_t *api; static void *inst; static int fails = 0;
 static void check(bool ok, const char *what) { printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) fails++; }
 
-/* HATCHET itself, strumming E and A chords down-up in 8ths
+/* Hatchet itself, strumming E and A chords down-up in 8ths
  * (tests/fixtures/hatchet_strum.wav, 4 s), looped to length and scaled to a
  * peak. A synthetic plucked string was tried first and misled: it is a burst
  * of white noise that goes dull within milliseconds, nothing like a guitar
@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
     double lo = 1e9, hi = -1e9; for (int v = 0; v < 6; v++) { lo = fmin(lo, lv[v]); hi = fmax(hi, lv[v]); }
     printf("      (voices at Gain 50, first 0.5 s: %.1f %.1f %.1f %.1f %.1f %.1f dBFS RMS)\n", lv[0], lv[1], lv[2], lv[3], lv[4], lv[5]);
     check(hi - lo < 3.0, "switching voice at the same Gain keeps the loudness within 3 dB");
-    check(fabs(lv[2] + 16.0) < 3.0, "a strummed chord at HATCHET's level comes out around -16 dBFS RMS");
+    check(fabs(lv[2] + 16.0) < 3.0, "a strummed chord at Hatchet's level comes out around -16 dBFS RMS");
     bool headroom = true; for (int v = 0; v < 6; v++) if (pk[v] > -0.5) headroom = false;
     check(headroom, "no voice reaches full scale at the defaults");
 
@@ -143,7 +143,7 @@ int main(int argc, char **argv) {
       auto y = run(chord(2.0, 0.0)); bool finite = true; for (int16_t v : y) if (v == -32768) finite = false;
       check(finite, "everything at maximum: clipped at full scale, never wrapped"); }
 
-    /* MIDI: HATCHET PLAYER's presets set the amp */
+    /* MIDI: Hatchet PLAYER's presets set the amp */
     { fresh(); char b3[64];
       uint8_t m1[3] = {0xB0, 85, 5}, m2[3] = {0xB0, 86, 76}, m3[3] = {0xB0, 12, 64}, m4[3] = {0x90, 60, 100};
       move_audio_fx_on_midi(inst, m1, 3, 0); move_audio_fx_on_midi(inst, m2, 3, 0); move_audio_fx_on_midi(inst, m3, 3, 0); move_audio_fx_on_midi(inst, m4, 3, 0);

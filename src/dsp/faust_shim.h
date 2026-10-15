@@ -40,7 +40,7 @@ struct UI {
                              FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) = 0;
     virtual void addHorizontalSlider(const char *label, FAUSTFLOAT *zone, FAUSTFLOAT init,
                                      FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) = 0;
-    /* Guitarix's sources use these two; HATCHET's never did. */
+    /* Guitarix's sources use these two; Hatchet's never did. */
     virtual void addVerticalSlider(const char *label, FAUSTFLOAT *zone, FAUSTFLOAT init,
                                    FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) = 0;
     virtual void addCheckButton(const char *label, FAUSTFLOAT *zone) = 0;

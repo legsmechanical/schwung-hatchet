@@ -1,12 +1,12 @@
-# HATCHET AMP
+# Hatchet AMP
 
 A light guitar amp and speaker cabinet for [Schwung](https://github.com/charlesvestal/schwung) on
-Ableton Move: an audio effect, built to sit behind [HATCHET](../schwung-hatchet) but fine behind
-any guitar. 65–115 µs per 128-frame block on the Move (HATCHET itself is ~170), so it can sit on
+Ableton Move: an audio effect, built to sit behind [Hatchet](../schwung-hatchet) but fine behind
+any guitar. 65–115 µs per 128-frame block on the Move (Hatchet itself is ~170), so it can sit on
 every guitar track. Works in stock Schwung and in dAVEBOx.
 
 **The amps are [Guitarix](https://guitarix.org)'s**: its triode and 6V6 tube models, its tone-stack
-circuits and its cabinet impulse responses, arranged as five amps for the genres HATCHET PLAYER
+circuits and its cabinet impulse responses, arranged as five amps for the genres Hatchet PLAYER
 plays:
 
 | Voice | Built as | For |
@@ -41,7 +41,7 @@ response (177–919 taps) convolved directly. Half a second of silence and it st
 
 ```sh
 scripts/gen_dsp.sh   # Faust -> src/dsp/generated/ (workstation: brew install faust)
-scripts/test.sh      # native audio tests on a HATCHET strum ("calibrate" prints each voice's level)
+scripts/test.sh      # native audio tests on a Hatchet strum ("calibrate" prints each voice's level)
 scripts/build.sh     # cross-compile in Docker
 scripts/bench.sh     # time it on the Move
 scripts/install.sh   # copy to move.local (stock tree; dAVEBOx reads the same folder)

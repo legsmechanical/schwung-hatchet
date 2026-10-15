@@ -1,4 +1,4 @@
-/* Offline: a 16-bit WAV (mono or stereo, 44.1 kHz) through HATCHET AMP to a
+/* Offline: a 16-bit WAV (mono or stereo, 44.1 kHz) through Hatchet AMP to a
  * stereo 16-bit WAV.  render in.wav out.wav [key=value ...] */
 #include "../src/dsp/amp_plugin.cpp"
 #include <vector>

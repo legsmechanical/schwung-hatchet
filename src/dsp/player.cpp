@@ -368,7 +368,7 @@ static const struct { const char *key; int cc; int max; } kGuitar[] = {     /* v
 #define N_GUITAR ((int)(sizeof(kGuitar) / sizeof(kGuitar[0])))
 static const struct { const char *key; int cc; int lo, hi; } kAmp[] = {      /* value lo..hi */
     {"voice", 85, 0, 5}, {"gain", 86, 0, 100}, {"bass", 87, 0, 100}, {"mid", 89, 0, 100},
-    {"treble", 90, 0, 100}, {"presence", 9, 0, 100}, {"cab", 14, 0, 7}, {"width", 15, 0, 100},
+    {"treble", 90, 0, 100}, {"presence", 9, 0, 100}, {"cab", 14, 0, 7}, {"width", 15, 0, 100}, {"room", 16, 0, 100},
     {"level", 12, -24, 12},
 };
 #define N_AMP ((int)(sizeof(kAmp) / sizeof(kAmp[0])))

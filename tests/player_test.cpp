@@ -307,6 +307,27 @@ int main() {
     api->get_param(inst, "state", st, sizeof st);
     check(strstr(st, "\"g_pickup\":5") && strstr(st, "\"a_voice\":5") && !strstr(st, "\"a_bass\""), "the rig is saved with PLAYER's state (only what the preset said)");
 
+    /* ---- built-in presets: a Presets page like any module's ---- */
+    fresh(); { char b3[256];
+      api->get_param(inst, "preset_count", b3, sizeof b3); check(atoi(b3) == N_PRESETS && N_PRESETS >= 30, "preset_count serves the built-in presets");
+      char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj);
+      check(strstr(hj, "\"presets\":{\"name\":\"Presets\",\"label\":\"Preset\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"}") != NULL
+            && strstr(hj, "{\"level\":\"presets\",\"label\":\"Presets\"}") != NULL, "a Presets page, declared as OB-Xd's is, and linked from the main page");
+      int thrash = -1; for (int j = 0; j < N_PRESETS; j++) if (!strcmp(kPresets[j].name, "Thrash Machine")) thrash = j;
+      char idx[8]; snprintf(idx, sizeof idx, "%d", thrash);
+      api->set_param(inst, "preset", idx); api->get_param(inst, "preset_name", b3, sizeof b3);
+      char pb[64]; full_pattern(pb, sizeof pb);
+      check(!strcmp(b3, "Thrash Machine") && val((player_t *)inst, "style") == S_THRASH && !strcmp(pb, "1A Downpicked 16ths"),
+            "choosing preset Thrash Machine loads it: style Thrash, 1A Downpicked 16ths");
+      check(((player_t *)inst)->amp_pending && ((player_t *)inst)->guitar[0] == 5, "... with its guitar (HB Bridge) and amp (sent with the next note)");
+      char st2[4096]; api->get_param(inst, "state", st2, sizeof st2); fresh(); api->set_param(inst, "state", st2);
+      api->get_param(inst, "preset_name", b3, sizeof b3); check(!strcmp(b3, "Thrash Machine"), "a saved set remembers which preset it came from");
+      api->set_param(inst, "preset", "Disco Funk"); api->get_param(inst, "preset_name", b3, sizeof b3);
+      check(!strcmp(b3, "Disco Funk") && val((player_t *)inst, "style") == S_FUNK, "a preset by name");
+      for (int j = 0; j < N_PRESETS; j++) { fresh(); char ix[8]; snprintf(ix, sizeof ix, "%d", j); api->set_param(inst, "preset", ix);
+          api->get_param(inst, "preset_name", b3, sizeof b3); if (strcmp(b3, kPresets[j].name)) { printf("FAIL  preset %s\n", kPresets[j].name); fails++; } }
+      check(true, "every built-in preset loads (failures listed above)"); }
+
     /* ---- the song, from the host ---- */
     fresh(); char kn[64];
     api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "Off"), "Key Host, a host that does not provide it (dAVEBOx today): no key");

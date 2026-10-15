@@ -187,6 +187,10 @@ typedef struct { const char *name; const char *steps; const char *style; int swi
 static const char *kCodes[N_CODES] = {"1A", "1B", "1C", "1D", "2A", "2B", "2C", "2D",
                                       "3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"};
 #define N_LEGACY ((int)(sizeof(kLegacyPatterns) / sizeof(kLegacyPatterns[0])))
+/* Built-in presets (schwung-hatchet/presets/gen_presets.py): each a whole rig —
+ * style, pattern, guitar, amp — served like any module's factory presets
+ * (preset / preset_count / preset_name) on a Presets page. */
+#include "presets.h"
 static int g_pstyle[N_PATTERNS];  /* each pattern's style index, from its name (filled at init) */
 static void resolve_pattern_styles(void) {
     for (int i = 0; i < N_PATTERNS; i++) g_pstyle[i] = style_by_name(kPatterns[i].style);
@@ -422,6 +426,7 @@ typedef struct {
     int      guitar[8], amp[12];
     uint32_t guitar_dirty;
     int      amp_pending;                     /* send the amp settings with the next note */
+    int      preset;                          /* the built-in preset last loaded, -1 none */
     /* key */
     int      root, steps;                     /* -1 = no key / no seven-note scale  */
     int      info_tick;
@@ -886,6 +891,7 @@ static void *create_instance(const char *module_dir, const char *config_json) {
     p->feel_dirty = (1u << N_FEEL) - 1;
     for (int g = 0; g < N_GUITAR; g++) p->guitar[g] = UNSET;
     for (int k = 0; k < N_AMP; k++) p->amp[k] = UNSET;
+    p->preset = -1;
     p->rng = 0x2545F491u;
     read_key(p);              /* the first host read here, not on the audio thread */
     return p;
@@ -1016,7 +1022,9 @@ static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
 #define N_PAGES ((int)(sizeof(kPages) / sizeof(kPages[0])))
 
 static int build_hierarchy(const player_t *p, char *buf, int len) {
-    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{");
+    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{"
+        "\"presets\":{\"name\":\"Presets\",\"label\":\"Preset\",\"list_param\":\"preset\","
+        "\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"},");
     for (int g = 0; g < N_PAGES && n < len - 2048; g++) {
         n += snprintf(buf + n, len - n, "%s\"%s\":{\"%s\":\"%s\",\"params\":[", g ? "," : "", kPages[g].id,
                       g ? "name" : "label", kPages[g].name);
@@ -1026,9 +1034,11 @@ static int build_hierarchy(const player_t *p, char *buf, int len) {
             if (!strcmp(kPages[g].keys[k], "groove")) n += snprintf(buf + n, len - n, "%s", kGrooveJson);
             else n += param_json(p, buf + n, len - n, pidx(kPages[g].keys[k]));
         }
-        if (g == 0)
+        if (g == 0) {
+            n += snprintf(buf + n, len - n, ",{\"level\":\"presets\",\"label\":\"Presets\"}");
             for (int s = 1; s < N_PAGES; s++)
                 n += snprintf(buf + n, len - n, ",{\"level\":\"%s\",\"label\":\"%s\"}", kPages[s].id, kPages[s].name);
+        }
         n += snprintf(buf + n, len - n, "],\"knobs\":[");
         for (int j = 0; j < k && j < 8; j++) n += snprintf(buf + n, len - n, "%s\"%s\"", j ? "," : "", kPages[g].keys[j]);
         n += snprintf(buf + n, len - n, "]}");
@@ -1106,6 +1116,9 @@ static void set_param(void *inst, const char *key, const char *v) {
         }
         if (style >= 0) set_value(p, pidx("style"), style);
         if (pat[0] && style >= 0) choose_pattern(p, style, pat);
+        char prs[64]; p->preset = -1;                   /* the preset it came from, for its name */
+        if (state_string(v, "prs", prs, sizeof prs))
+            for (int j = 0; j < N_PRESETS; j++) if (!strcmp(prs, kPresets[j].name)) p->preset = j;
         for (int g = 0; g < N_GUITAR; g++) {
             char k[24]; snprintf(k, sizeof k, "\"g_%s\":", kGuitar[g].key);
             const char *q = strstr(v, k);
@@ -1130,6 +1143,18 @@ static void set_param(void *inst, const char *key, const char *v) {
             set_value(p, i, x);
         }
         read_key(p);
+        return;
+    }
+    if (!strcmp(key, "preset")) {
+        /* A built-in preset is a PLAYER state: loaded the way a saved set is,
+         * so style, pattern, the guitar (to HATCHET now) and the amp (with
+         * the next note) all follow. By number, or by name. */
+        int k = -1;
+        for (int j = 0; j < N_PRESETS; j++) if (!strcmp(v, kPresets[j].name)) k = j;
+        if (k < 0) { char *end; long x = strtol(v, &end, 10); if (end != v) k = (int)x; }
+        if (k < 0 || k >= N_PRESETS) return;
+        set_param(inst, "state", kPresets[k].state);
+        p->preset = k;
         return;
     }
     int i = pidx(key);
@@ -1162,6 +1187,7 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
         for (int i = 0; i < N_PARAMS; i++)
             if (strcmp(PARAMS[i].key, "style") && strcmp(PARAMS[i].key, "pattern"))
                 n += snprintf(buf + n, len - n, ",\"%s\":%d", PARAMS[i].key, p->value[i]);
+        if (p->preset >= 0) n += snprintf(buf + n, len - n, ",\"prs\":\"%s\"", kPresets[p->preset].name);
         for (int g = 0; g < N_GUITAR; g++)
             if (p->guitar[g] != UNSET) n += snprintf(buf + n, len - n, ",\"g_%s\":%d", kGuitar[g].key, p->guitar[g]);
         for (int k = 0; k < N_AMP; k++)
@@ -1179,6 +1205,9 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
         return snprintf(buf, len, "%s %s", names[p->root], tables[p->steps]);
     }
     if (!strcmp(key, "tempo_now")) return snprintf(buf, len, "%.1f", tempo(p));
+    if (!strcmp(key, "preset_count")) return snprintf(buf, len, "%d", N_PRESETS);
+    if (!strcmp(key, "preset")) return snprintf(buf, len, "%d", p->preset < 0 ? 0 : p->preset);
+    if (!strcmp(key, "preset_name")) return snprintf(buf, len, "%s", p->preset < 0 ? "-" : kPresets[p->preset].name);
     /* Groove: the name of what Pattern is on (read-only) */
     if (!strcmp(key, "groove")) {
         const char *nm = kPatterns[find_code(val(p, "style"), val(p, "pattern"))].name;

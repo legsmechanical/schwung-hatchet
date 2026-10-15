@@ -212,7 +212,7 @@
         "type": "int",
         "min": 0,
         "max": 100,
-        "default": 60,
+        "default": 48,
         "unit": "%"
       },
       {
@@ -318,6 +318,15 @@
           "All Strings"
         ],
         "default": "Last String"
+      },
+      {
+        "key": "noise",
+        "name": "Noise",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%"
       }
     ]
   },
@@ -411,7 +420,8 @@
           "position",
           "vib",
           "vib_rate",
-          "vib_dly"
+          "vib_dly",
+          "noise"
         ],
         "params": [
           "legato",
@@ -419,7 +429,8 @@
           "position",
           "vib",
           "vib_rate",
-          "vib_dly"
+          "vib_dly",
+          "noise"
         ]
       },
       "pick": {

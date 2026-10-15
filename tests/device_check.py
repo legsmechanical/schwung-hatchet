@@ -92,7 +92,7 @@ with SchwungBus() as bus:
         # visible as polyphony going 3, 0, 3, 0 — a pattern that lets chords ring
         # into the next hit never shows 0.
         put(bus, "midi_fx1:mode", "Pattern"); put(bus, "midi_fx1:pattern", "Wire Choke"); bus.wait_frame(10)
-        check(rd(bus, "midi_fx1:pattern") == "2A Choked 8ths", "an old pattern name chooses its style's pattern, read back by name")
+        check(rd(bus, "midi_fx1:pattern") == "2A" and rd(bus, "midi_fx1:groove") == "Choked 8ths", "an old pattern name chooses its style's pattern (2A, Groove Choked 8ths)")
         check(rd(bus, "midi_fx1:style") == "5", "... and its style, Angular, in the player")
         for n in (52, 56, 59): note(bus, n, True)
         seen = set()
@@ -115,11 +115,27 @@ with SchwungBus() as bus:
         check(rd(bus, "synth:ring") == "100.000", "the style's feel reaches HATCHET as an override: its saved Ring is untouched")
         print("      player key from the host: %s, tempo %s" % (rd(bus, "midi_fx1:key_now"), rd(bus, "midi_fx1:tempo_now")))
         check(rd(bus, "midi_fx1:key_now") not in (None, ""), "the player reads a key (Move's, or Off when the host gives none)")
+        put(bus, "midi_fx1:pattern", "1B")
+        check(rd(bus, "midi_fx1:pattern") == "1B" and rd(bus, "midi_fx1:groove") not in (None, ""), "Pattern is a code (1B); Groove names it (%s)" % rd(bus, "midi_fx1:groove"))
+
+        # ---- HATCHET AMP after it, and a built-in preset that sets all three ----
+        put(bus, "fx1:module", "hatchet-amp")
+        for _ in range(60):
+            bus.wait_frame(5)
+            if rd(bus, "fx1:voice", tries=1) not in (None, ""): break
+        check(rd(bus, "fx1:voice") == "Crunch", "HATCHET AMP loads after them (voice %s)" % rd(bus, "fx1:voice"))
+        n = rd(bus, "midi_fx1:preset_count")
+        check(n is not None and int(n) >= 30, "PLAYER serves its built-in presets (%s)" % n)
+        put(bus, "midi_fx1:preset", "Thrash Machine"); bus.wait_frame(20)
+        check(rd(bus, "midi_fx1:preset_name") == "Thrash Machine" and rd(bus, "synth:pickup") == "5", "a preset loads: PLAYER on it, HATCHET's pickup set (HB Bridge)")
+        note(bus, 40, True, 110); bus.wait_frame(20); note(bus, 40, False); bus.wait_frame(20)
+        check(rd(bus, "fx1:voice") == "Heavy" and rd(bus, "fx1:gain") == "60", "... and the first note takes its amp to HATCHET AMP (voice %s, gain %s)" % (rd(bus, "fx1:voice"), rd(bus, "fx1:gain")))
     finally:
+        put(bus, "fx1:module", "")
         put(bus, "midi_fx1:module", "")
         put(bus, "synth:module", "")
         bus.wait_frame(30)
-        check(rd(bus, "synth_module") in ("", None) and rd(bus, "midi_fx_count") in ("0", None), "slot 0 is empty again")
+        check(rd(bus, "synth_module") in ("", None) and rd(bus, "midi_fx_count") in ("0", None) and rd(bus, "fx1:voice", tries=2) in ("", None), "slot 0 is empty again")
 
 print("\n%d FAILED" % fails if fails else "\nall passed")
 sys.exit(1 if fails else 0)

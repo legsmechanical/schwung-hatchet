@@ -46,7 +46,8 @@
             "presence": 50,
             "cab": 0,
             "level": 0,
-            "width": 40
+            "width": 40,
+            "room": 40
           }
         },
         "bypassed": 0

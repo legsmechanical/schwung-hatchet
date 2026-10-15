@@ -11,7 +11,7 @@
                                  to Hatchet AMP with the first note played.
   presets/patches/hatchet_*.json Full rigs — Schwung chain patches in the slot's
                                  patch list: Hatchet (pickup, tone, pick), PLAYER
-                                 and Hatchet AMP (voice, EQ, cabinet, width) in
+                                 and Hatchet AMP (voice, EQ, cabinet, width, room) in
                                  one load. A MIDI effect cannot reach the amp, so
                                  only a patch sets all three.
 
@@ -95,7 +95,14 @@ P = [
 
 # Hatchet's defaults for what a preset may set (hatchet_plugin.cpp PARAMS)
 GUITAR = dict(pickup=4, loose=60, pickpos=40, bright=70, tone=85, sustain=100, strike=50, depth=100, gain=0)
-AMP = dict(voice=2, gain=50, bass=50, mid=50, treble=50, presence=50, cab=0, level=0, width=0)
+AMP = dict(voice=2, gain=50, bass=50, mid=50, treble=50, presence=50, cab=0, level=0, width=0, room=0)
+# Hatchet AMP's Room, by style unless a preset says otherwise: the big, washy
+# styles get a real room; the tight, fast ones a little air; none of them dry.
+ROOM = {"Atmospheric": 45, "Ethereal": 50, "Shoegaze": 45, "Goth": 40, "Loud-Quiet": 35,
+        "Jangle": 30, "Arena": 35, "Glam": 30, "Hard Rock": 25, "Doom": 30, "Natural": 25,
+        "Stax": 25, "Motown": 25, "New Wave": 25, "Motorik": 20, "Angular": 20,
+        "Thrash": 12, "Speed Metal": 12, "Hardcore": 12, "NWOBHM": 18}
+ROOM_DEFAULT = 20
 
 out_dir = os.path.join(HERE, "patches"); os.makedirs(out_dir, exist_ok=True)
 for f in os.listdir(out_dir):
@@ -108,14 +115,14 @@ for name, style, pat, mode, guitar, player, amp in P:
     assert name not in names; names.add(name)
     g = dict(GUITAR); g.update(guitar)
     if isinstance(g["pickup"], str): g["pickup"] = PICKUPS.index(g["pickup"])
-    a = dict(AMP); a.update(amp)
+    a = dict(AMP); a["room"] = ROOM.get(style, ROOM_DEFAULT); a.update(amp)
     a["voice"] = VOICES.index(a["voice"]) if isinstance(a["voice"], str) else a["voice"]
     a["cab"] = CABS.index(a["cab"]) if isinstance(a["cab"], str) else a["cab"]
     pl = {"v": 4, "sty": style, "pat": pat or pats[0], "mode": MODES[mode]}
     pl.update(player)
     rig = dict(pl)
     for k in ("pickup", "pickpos", "tone", "bright", "loose", "strike"): rig["g_" + k] = g[k]
-    for k in ("voice", "gain", "bass", "mid", "treble", "presence", "cab", "width", "level"): rig["a_" + k] = a[k]
+    for k in ("voice", "gain", "bass", "mid", "treble", "presence", "cab", "width", "room", "level"): rig["a_" + k] = a[k]
     full = "Hatchet " + name
     chain = {
         "custom_name": full,

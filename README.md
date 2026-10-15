@@ -31,14 +31,13 @@ GPL-3.0-or-later.
 
 ## Presets
 
-`presets/` is a library of 30 Schwung chain patches ("HATCHET Punk Buzzsaw", "HATCHET Thrash
-Machine", …), each setting up the whole guitar in one load: HATCHET (pickup, tone, pick),
-[HATCHET PLAYER](../schwung-hatchet-player) (style and starting pattern) and
-[HATCHET AMP](../schwung-hatchet-amp) (voice, EQ, cabinet, width). Pattern presets start on one
-groove; the style's other grooves and variations are the alternatives on PLAYER's Pattern knob.
-Three are Shape presets, for playing it yourself.
+30-odd presets, each a whole guitar: HATCHET PLAYER's style and starting pattern, HATCHET's
+pickup and pick, and HATCHET AMP's voice, EQ, cabinet and width. They are **built into HATCHET
+PLAYER** and shown on its Presets page, like any module's factory presets; the amp settings go to
+HATCHET AMP with the first note played after a preset loads. The same table also writes **full-rig
+chain patches** ("HATCHET Thrash Machine"…) for the slot's patch list.
 
 ```sh
-python3 presets/gen_presets.py    # presets/patches/hatchet_*.json, checked against PLAYER's library
-scripts/install_presets.sh        # copy to the Move's patch folder (stock and dAVEBOx share it)
+python3 presets/gen_presets.py    # PLAYER's src/dsp/presets.h + presets/patches/, checked against its library
+scripts/install_presets.sh        # copy the patches to the Move (rebuild PLAYER for the built-ins)
 ```

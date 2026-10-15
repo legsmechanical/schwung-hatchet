@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET JB Chank",
+  "name": "Hatchet JB Chank",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET JB Chank",
+    "custom_name": "Hatchet JB Chank",
     "synth": {
       "module": "hatchet",
       "config": {

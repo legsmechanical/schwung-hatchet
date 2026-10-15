@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Arena Anthem",
+  "name": "Hatchet Arena Anthem",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Arena Anthem",
+    "custom_name": "Hatchet Arena Anthem",
     "synth": {
       "module": "hatchet",
       "config": {

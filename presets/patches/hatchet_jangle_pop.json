@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Jangle Pop",
+  "name": "Hatchet Jangle Pop",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Jangle Pop",
+    "custom_name": "Hatchet Jangle Pop",
     "synth": {
       "module": "hatchet",
       "config": {

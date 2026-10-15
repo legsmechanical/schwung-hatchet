@@ -55,7 +55,7 @@ midiPitchWheelRange = hslider("[330]Midi_PitchWheel_range[group:MIDI][export:Pit
 
 //toneKnob01 = it.interpolate_linear(ot.input.modWheel, hslider("[220]Tone_Knob[group:Bass][export:Tone Knob][unit:%]", 50, 0, 100, 0.01) / 100, 1);
 
-// HATCHET: a DEPTH, 0 open .. 1 full palm mute, not a switch.
+// Hatchet: a DEPTH, 0 open .. 1 full palm mute, not a switch.
 articulationMute = nentry("Articulation_Mute", 0, 0, 1, 0.01) : ot.smoothParamFast;
 
 articulationFinger = button("Articulation_Finger") : ot.smoothParamFast;
@@ -86,7 +86,7 @@ glideTerm = max(articulationLegato, articulationGlide);
 // default here, so an untouched patch glides exactly as it always did. The
 // time is multiplied by glideTerm in bass.dsp, so with neither Glide nor
 // Legato engaged the time is 0 and the pitch jumps, whatever this says.
-// HATCHET: Glide_Time is the speed of a slide, in MILLISECONDS PER FRET, not a
+// Hatchet: Glide_Time is the speed of a slide, in MILLISECONDS PER FRET, not a
 // time constant: a slide crosses frets at an even pace, however far it goes.
 glideTime = hslider("[280]Glide_Time[group:Bass][export:Glide Time][unit:ms]", 18, 0.2, 200, 0.1) / 1000;
 

@@ -1,33 +1,33 @@
-# HATCHET styles — design
+# Hatchet styles — design
 
-Status: **built (2026-10-14)**: articulations, styles, voicings, control protocol, HATCHET PLAYER
+Status: **built (2026-10-14)**: articulations, styles, voicings, control protocol, Hatchet PLAYER
 with Shape and Pattern modes. Reworked the same day so that each thing is decided in one place.
 
 ## The split
 
-- **HATCHET is the guitar and the mechanics of the hands.** Strings, pickups, the pick; how a
+- **Hatchet is the guitar and the mechanics of the hands.** Strings, pickups, the pick; how a
   chord is strummed (speed, range, roll); palm mute, dead notes, choke; hammer-ons, pull-offs and
   slides; which string a note goes on (hand position); vibrato; open-string drones. It decides
   nothing about genre. Played on its own it is a plain, natural guitar.
-- **HATCHET PLAYER is the guitarist.** Its **Style** decides how a guitarist in a genre plays what
+- **Hatchet PLAYER is the guitarist.** Its **Style** decides how a guitarist in a genre plays what
   you give it — stroke direction, voicing, which notes are muted or ghosted, choke, legato — and
-  tells HATCHET through notes and the control protocol below. **Shape** mode shapes what you play
+  tells Hatchet through notes and the control protocol below. **Shape** mode shapes what you play
   (your hits keep their timing and notes); **Pattern** mode takes over: hold a chord, it plays.
-- Each decision is made once. HATCHET does not re-interpret what PLAYER sends: a note PLAYER says
+- Each decision is made once. Hatchet does not re-interpret what PLAYER sends: a note PLAYER says
   is muted is muted, a note it says to fret from another is fretted, nothing else is added.
 
 Principle (Josh): *as natural as possible without inferring more than we should about the player's
 intent.* A style may carry a rule ("in Metal, unaccented low notes are muted") because choosing the
 style is the player stating it. Nothing is inferred outside a chosen style. **Palm Mute is always
-also a plain switch** on HATCHET.
+also a plain switch** on Hatchet.
 
 ## Toolkit — what a style is made of
 
 Every style is a setting of these. The guitarist's decisions are on PLAYER's pages; the feel
-(strum, ring, vibrato, position) is shown and edited on HATCHET, where the style sets it as
+(strum, ring, vibrato, position) is shown and edited on Hatchet, where the style sets it as
 overrides. **Custom** keeps whatever they are set to.
 
-| Tool | Settings | Reaches HATCHET as |
+| Tool | Settings | Reaches Hatchet as |
 |---|---|---|
 | **Stroke** | Alternate · Down Only · Beat 8ths · Beat 16ths | CC 21 on each stroke |
 | **Strum** | on/off · speed · string range (all / low 3 / high 4) · upstroke range (all / high 3) · roll | feel overrides |
@@ -37,7 +37,7 @@ overrides. **Custom** keeps whatever they are set to.
 | **Dead notes** | Ghosts (soft hits become dead notes) | CC 31 per note |
 | **Left hand** | Legato (a harmonized line moves together) · Hand Pos · Position (Open / Up Neck) · vibrato (depth, rate, delay) | CC 103 per note; overrides |
 
-Mute depths are against HATCHET's palm mute curve (900·d² dB/s): about 40% is a half mute, 58% a
+Mute depths are against Hatchet's palm mute curve (900·d² dB/s): about 40% is a half mute, 58% a
 medium chug, 75% a tight chug.
 
 ## The styles
@@ -113,25 +113,25 @@ Grouped by Josh's genres. Each lists the idiom, then how the style shapes a pad 
 - **Natural** ✅ (today's defaults) · **Literal** (no shaping at all: exactly what arrives) ·
   **Custom** (the individual tools).
 
-## Control protocol ✅ (HATCHET listens; anything can send)
+## Control protocol ✅ (Hatchet listens; anything can send)
 
-For HATCHET PLAYER, dAVEBOx automation, a sequencer or a controller, on HATCHET's channel. All the
+For Hatchet PLAYER, dAVEBOx automation, a sequencer or a controller, on Hatchet's channel. All the
 CCs used are undefined in the MIDI spec. Four kinds:
 
 - **next** — applies to the next note or chord, then resets.
 - **per-note** — latched onto every note-on that follows it in the same block, then spent; a
   value sent after the last note-on of a block waits for the next note.
-- **feel** — an **override** of one of HATCHET's settings. Overrides sit on top of the saved
+- **feel** — an **override** of one of Hatchet's settings. Overrides sit on top of the saved
   values and never change them: they are not saved, CC 119 clears them all, loading a state
-  clears them, and turning that setting on HATCHET yourself takes it back.
+  clears them, and turning that setting on Hatchet yourself takes it back.
 - **state** — stays until changed.
 
 | CC | Control | Kind | Values |
 |---|---|---|---|
-| 21 | Stroke | next | 0 HATCHET decides · 1–63 down · 64–127 up |
+| 21 | Stroke | next | 0 Hatchet decides · 1–63 down · 64–127 up |
 | 22 | Palm mute | feel | 0 off · 1–127 on at that depth |
 | 23 | Dead notes | feel | ≥ 64 on |
-| 24 | Choke | next | value × 2 ms (0 = none, even if HATCHET's Choke is set) |
+| 24 | Choke | next | value × 2 ms (0 = none, even if Hatchet's Choke is set) |
 | 25 | Strum speed | feel | 0–127 |
 | 26 | Strum range | next | 0–42 all · 43–84 low 3 · 85–127 high 4 |
 | 27 | Force string | next | 1–6 = low E … high E · 0 auto |
@@ -158,7 +158,7 @@ The pitch wheel bends what was picked last: one string, or both strings of a dou
 strings with Bend set to All Strings). Vibrato shakes a held lead note or double-stop, never a
 chord.
 
-## Takeover patterns (HATCHET PLAYER, Pattern mode) ✅
+## Takeover patterns (Hatchet PLAYER, Pattern mode) ✅
 
 Since 2026-10-14 each pattern belongs to one style and is named for its rhythm ("Gallop",
 "Off-beat Stabs"); the Pattern knob lists only the current style's. The band names below are
@@ -188,6 +188,6 @@ Controls: Pattern, Intensity, Mute/Open (verse/chorus), Swing, Humanize, Fill pa
 2. Style framework, voicings, strum ranges and roll. ✅
 3. The genre styles. ✅
 4. Control protocol. ✅
-5. HATCHET PLAYER: takeover patterns. ✅
-6. The split (2026-10-14): styles and the shaping toolkit move to PLAYER (Shape mode); HATCHET
+5. Hatchet PLAYER: takeover patterns. ✅
+6. The split (2026-10-14): styles and the shaping toolkit move to PLAYER (Shape mode); Hatchet
    keeps the mechanics; feel overrides; key and tempo from the host. ✅

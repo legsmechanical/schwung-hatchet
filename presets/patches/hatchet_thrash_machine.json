@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Thrash Machine",
+  "name": "Hatchet Thrash Machine",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Thrash Machine",
+    "custom_name": "Hatchet Thrash Machine",
     "synth": {
       "module": "hatchet",
       "config": {

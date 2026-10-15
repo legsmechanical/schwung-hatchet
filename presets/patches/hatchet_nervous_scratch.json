@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Nervous Scratch",
+  "name": "Hatchet Nervous Scratch",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Nervous Scratch",
+    "custom_name": "Hatchet Nervous Scratch",
     "synth": {
       "module": "hatchet",
       "config": {

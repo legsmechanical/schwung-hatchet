@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Punk Buzzsaw",
+  "name": "Hatchet Punk Buzzsaw",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Punk Buzzsaw",
+    "custom_name": "Hatchet Punk Buzzsaw",
     "synth": {
       "module": "hatchet",
       "config": {

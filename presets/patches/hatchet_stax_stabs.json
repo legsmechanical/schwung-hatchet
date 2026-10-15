@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Stax Stabs",
+  "name": "Hatchet Stax Stabs",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Stax Stabs",
+    "custom_name": "Hatchet Stax Stabs",
     "synth": {
       "module": "hatchet",
       "config": {

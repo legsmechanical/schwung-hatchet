@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Afrobeat Lines",
+  "name": "Hatchet Afrobeat Lines",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Afrobeat Lines",
+    "custom_name": "Hatchet Afrobeat Lines",
     "synth": {
       "module": "hatchet",
       "config": {

@@ -1,5 +1,5 @@
 /* Renders a MIDI event file ("<frame> <status> <d1> <d2>" per line, as written
- * by HATCHET PLAYER's tools/scenario) through HATCHET, to mono int16 raw.
+ * by Hatchet PLAYER's tools/scenario) through Hatchet, to mono int16 raw.
  *   render_events events.txt out.raw [bpm] */
 #include "../src/dsp/hatchet_plugin.cpp"
 #include <vector>

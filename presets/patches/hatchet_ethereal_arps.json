@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Ethereal Arps",
+  "name": "Hatchet Ethereal Arps",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Ethereal Arps",
+    "custom_name": "Hatchet Ethereal Arps",
     "synth": {
       "module": "hatchet",
       "config": {

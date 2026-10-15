@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Disco Funk",
+  "name": "Hatchet Disco Funk",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Disco Funk",
+    "custom_name": "Hatchet Disco Funk",
     "synth": {
       "module": "hatchet",
       "config": {

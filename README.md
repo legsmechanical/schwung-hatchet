@@ -1,4 +1,4 @@
-# HATCHET
+# Hatchet
 
 A physically modeled six-string electric guitar for [Schwung](https://github.com/charlesvestal/schwung)
 on Ableton Move. Work in progress.
@@ -11,10 +11,10 @@ weak coupling between strings. Changes from upstream are marked in the source.
 
 Each of the six voices is one string, tuned E A D G B e, and plays only what that string can.
 
-HATCHET is the guitar and the mechanics of the hands: strums, palm mute, dead notes, choke,
+Hatchet is the guitar and the mechanics of the hands: strums, palm mute, dead notes, choke,
 hammer-ons and slides, hand position, vibrato, drones. Genre styles — what a punk or metal or soul
 guitarist does with what you play — live in its companion MIDI effect,
-[HATCHET PLAYER](../schwung-hatchet-player), which plays HATCHET through the control protocol in
+[Hatchet PLAYER](../schwung-hatchet-player), which plays Hatchet through the control protocol in
 `docs/STYLES.md`.
 
 ```sh
@@ -31,11 +31,11 @@ GPL-3.0-or-later.
 
 ## Presets
 
-30-odd presets, each a whole guitar: HATCHET PLAYER's style and starting pattern, HATCHET's
-pickup and pick, and HATCHET AMP's voice, EQ, cabinet and width. They are **built into HATCHET
+30-odd presets, each a whole guitar: Hatchet PLAYER's style and starting pattern, Hatchet's
+pickup and pick, and Hatchet AMP's voice, EQ, cabinet and width. They are **built into Hatchet
 PLAYER** and shown on its Presets page, like any module's factory presets; the amp settings go to
-HATCHET AMP with the first note played after a preset loads. The same table also writes **full-rig
-chain patches** ("HATCHET Thrash Machine"…) for the slot's patch list.
+Hatchet AMP with the first note played after a preset loads. The same table also writes **full-rig
+chain patches** ("Hatchet Thrash Machine"…) for the slot's patch list.
 
 ```sh
 python3 presets/gen_presets.py    # PLAYER's src/dsp/presets.h + presets/patches/, checked against its library

@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Doom Sludge",
+  "name": "Hatchet Doom Sludge",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Doom Sludge",
+    "custom_name": "Hatchet Doom Sludge",
     "synth": {
       "module": "hatchet",
       "config": {

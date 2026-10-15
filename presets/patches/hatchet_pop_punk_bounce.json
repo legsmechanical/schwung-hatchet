@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Pop-Punk Bounce",
+  "name": "Hatchet Pop-Punk Bounce",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Pop-Punk Bounce",
+    "custom_name": "Hatchet Pop-Punk Bounce",
     "synth": {
       "module": "hatchet",
       "config": {

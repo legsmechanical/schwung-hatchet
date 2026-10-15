@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET NWOBHM Gallop",
+  "name": "Hatchet NWOBHM Gallop",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET NWOBHM Gallop",
+    "custom_name": "Hatchet NWOBHM Gallop",
     "synth": {
       "module": "hatchet",
       "config": {

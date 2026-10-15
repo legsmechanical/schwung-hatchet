@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Hard Rock Riffs",
+  "name": "Hatchet Hard Rock Riffs",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Hard Rock Riffs",
+    "custom_name": "Hatchet Hard Rock Riffs",
     "synth": {
       "module": "hatchet",
       "config": {

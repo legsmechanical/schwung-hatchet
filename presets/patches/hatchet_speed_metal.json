@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Speed Metal",
+  "name": "Hatchet Speed Metal",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Speed Metal",
+    "custom_name": "Hatchet Speed Metal",
     "synth": {
       "module": "hatchet",
       "config": {

@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Punk Power Chords",
+  "name": "Hatchet Punk Power Chords",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Punk Power Chords",
+    "custom_name": "Hatchet Punk Power Chords",
     "synth": {
       "module": "hatchet",
       "config": {

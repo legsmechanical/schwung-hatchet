@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Twin Lead",
+  "name": "Hatchet Twin Lead",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Twin Lead",
+    "custom_name": "Hatchet Twin Lead",
     "synth": {
       "module": "hatchet",
       "config": {

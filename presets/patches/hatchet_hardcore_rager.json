@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Hardcore Rager",
+  "name": "Hatchet Hardcore Rager",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Hardcore Rager",
+    "custom_name": "Hatchet Hardcore Rager",
     "synth": {
       "module": "hatchet",
       "config": {

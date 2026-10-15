@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Clean Picking",
+  "name": "Hatchet Clean Picking",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Clean Picking",
+    "custom_name": "Hatchet Clean Picking",
     "synth": {
       "module": "hatchet",
       "config": {

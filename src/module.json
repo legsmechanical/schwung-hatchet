@@ -1,6 +1,6 @@
 {
   "id": "hatchet",
-  "name": "HATCHET",
+  "name": "Hatchet",
   "abbrev": "HTCH",
   "version": "0.0.1",
   "description": "Physically modeled six-string electric guitar. Waveguide strings derived from OneTrick CHONK (Punk Labs LLC), eleven pickup configurations, per-pick variation, palm mute and alternate picking.",
@@ -325,7 +325,7 @@
     "modes": null,
     "levels": {
       "root": {
-        "label": "HATCHET",
+        "label": "Hatchet",
         "knobs": [
           "pickup",
           "tone",

@@ -242,7 +242,7 @@ bass(couple) = result, bridgeWave with {
     // articulationFrets defaults ON and glideTerm = max(legato, glide), so
     // every combination that existed before behaves as it did.
     quantizeFrets = _ <: it.interpolate_linear(articulationFrets, _, ot.quantizeFrets);
-    // ── HATCHET: a slide MOVES ─────────────────────────────────────────────────
+    // ── Hatchet: a slide MOVES ─────────────────────────────────────────────────
     // Upstream glided with an exponential smoother: fast away, crawling in —
     // the shape of a synth's portamento, not of a hand. A finger travels the
     // frets at an even speed (Glide_Time ms per fret) and settles at the end;
@@ -295,7 +295,7 @@ bass(couple) = result, bridgeWave with {
     // also the energy budget strikePickup meters against, and trimming that
     // would quietly change how hard the string can be driven at all.
     strengthVar = ba.db2linear(2*rnd(1));
-    // ── HATCHET: the pick is the exciter ──────────────────────────────────────
+    // ── Hatchet: the pick is the exciter ──────────────────────────────────────
     // Upstream's exciter is a burst of the first FOUR harmonics (a bass
     // finger). Measured on the low E it left harmonics 6-12 down 15-40 dB,
     // where plucked-string theory has them within a few dB of the fundamental:
@@ -331,7 +331,7 @@ bass(couple) = result, bridgeWave with {
     // ... less of it up the neck, where the click is most of what excites the string
     clickWild = looseAmt*looseAmt*0.5 * min(1, 330/ctlFreq);
     clickNoise = clickFixed*sqrt(1 - clickWild) + ot.noise*sqrt(clickWild);
-    // HATCHET: the pick's release now carries the string's brightness, so the
+    // Hatchet: the pick's release now carries the string's brightness, so the
     // noise click is only the scrape on top of it.
     transientEnergy = clickNoise * transientEnv * CLICK_GAIN : transientFilter : *(pickSign);
     // Finger squeak: a fingertip sliding along a wound string rubs over its

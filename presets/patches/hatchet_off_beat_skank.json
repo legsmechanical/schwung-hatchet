@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Off-beat Skank",
+  "name": "Hatchet Off-beat Skank",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Off-beat Skank",
+    "custom_name": "Hatchet Off-beat Skank",
     "synth": {
       "module": "hatchet",
       "config": {

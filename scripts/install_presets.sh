@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the HATCHET full-rig patches (presets/patches/hatchet_*.json, from
+# Install the Hatchet full-rig patches (presets/patches/hatchet_*.json, from
 # presets/gen_presets.py) to the Move's patch folder; dAVEBOx's is a symlink to
 # it. Replaces old library patches (hatchet_*), touches nothing else. No restart.
 # PLAYER's presets are BUILT INTO the module (gen_presets.py writes its

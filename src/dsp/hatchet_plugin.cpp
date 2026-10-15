@@ -1,5 +1,5 @@
 /*
- * HATCHET — a physically modeled six-string electric guitar for Schwung / Move.
+ * Hatchet — a physically modeled six-string electric guitar for Schwung / Move.
  *
  * The string is OneTrick CHONK's waveguide bass string (Punk Labs LLC,
  * GPL-3.0-or-later, https://punklabs.com/ot-chonk), retuned for a guitar's
@@ -120,8 +120,8 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define HATCHET_HAND_SPAN    4     /* frets a hand covers without moving                  */
 
 /* ---- control protocol (docs/STYLES.md) -------------------------------------
- * Undefined CCs let HATCHET PLAYER, a sequencer, dAVEBOx automation or a
- * controller play HATCHET the way a guitarist would. Three kinds:
+ * Undefined CCs let Hatchet PLAYER, a sequencer, dAVEBOx automation or a
+ * controller play Hatchet the way a guitarist would. Three kinds:
  *   next      applies to the next note or chord, then resets;
  *   per-note  latched onto every note-on that follows it in the same block;
  *   feel      an OVERRIDE of one of the hand settings. Overrides sit on top
@@ -154,7 +154,7 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define CC_HAND_POS    114   /* feel: Hand Pos, >= 64 on                          */
 #define CC_STRUM       115   /* feel: Strum, >= 64 on                             */
 #define CC_CLEAR_FEEL  119   /* clear every override                              */
-/* The instrument, as overrides too (HATCHET PLAYER presets set the whole guitar) */
+/* The instrument, as overrides too (Hatchet PLAYER presets set the whole guitar) */
 #define CC_PICKUP       20   /* feel: Pickup, the option index (0-10)            */
 #define CC_PICK_POS      3   /* feel: Pick Pos                                    */
 #define CC_TONE        105   /* feel: Tone                                        */
@@ -187,7 +187,7 @@ static const char *kPositionOpts[] = {"Open", "Up Neck"};
 static const char *kBendOpts[]     = {"Last String", "All Strings"};
 
 /* Styles — what a guitarist in a genre does with what you play — live in
- * HATCHET PLAYER, which plays HATCHET through the control protocol. HATCHET is
+ * Hatchet PLAYER, which plays Hatchet through the control protocol. Hatchet is
  * the guitar and the hands' mechanics: strings, strums, muting, fretting. */
 static const struct { const char *key; const char *const *opts; int n; } kEnums[] = {
     {"pickup",    kPickupOpts,   HATCHET_PICKUPS},
@@ -572,7 +572,7 @@ static int legato_string(const hatchet_t *a, int note) {
  *   Alternate   single notes alternate; strums follow the beat in 8ths
  *   Down Only   every stroke down (punk, Sabbath)
  * "Follow the beat" needs the transport; with it stopped, strokes alternate
- * while you keep playing and start down after a rest. HATCHET PLAYER's
+ * while you keep playing and start down after a rest. Hatchet PLAYER's
  * 8th/16th pendulums arrive as an explicit stroke (CC 21). */
 static int stroke_up(hatchet_t *a, int chord) {
     if (a->nx_stroke >= 0) { int up = a->nx_stroke; a->next_up = !up; return up; }
@@ -791,7 +791,7 @@ static void all_notes_off(hatchet_t *a) {
  * ======================================================================== */
 static const char *kUiHierarchy =
 "{\"modes\":null,\"levels\":{"
- "\"root\":{\"label\":\"HATCHET\","
+ "\"root\":{\"label\":\"Hatchet\","
    "\"knobs\":[\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"strike\",\"gain\"],"
    "\"params\":["
      "\"pickup\",\"tone\",\"bright\",\"loose\",\"pickpos\",\"sustain\",\"strike\",\"gain\","
@@ -870,7 +870,7 @@ static void restore_state(hatchet_t *a, const char *json) {
     if (json_get_number(json, "octave_transpose", &f) == 0) a->octave_transpose = (int)f;
     for (int i = 0; i < HATCHET_PARAM_COUNT; i++) {
         if (json_get_number(json, PARAMS[i].key, &f) != 0) continue;
-        /* before the split, Stroke 2 and 3 were the beat pendulums (now HATCHET PLAYER's) */
+        /* before the split, Stroke 2 and 3 were the beat pendulums (now Hatchet PLAYER's) */
         if (!strcmp(PARAMS[i].key, "stroke") && f > 1.5f) f = 0.0f;
         set_value(a, i, f);
     }
@@ -1094,7 +1094,7 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
 
     if (strcmp(key, "ui_hierarchy") == 0) return snprintf(buf, buf_len, "%s", kUiHierarchy);
     if (strcmp(key, "chain_params") == 0) return build_chain_params(buf, buf_len);
-    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "HATCHET");
+    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "Hatchet");
     if (strcmp(key, "state") == 0) return build_state(a, buf, buf_len);
     if (strcmp(key, "octave_transpose") == 0) return snprintf(buf, buf_len, "%d", a->octave_transpose);
     /* Strings currently fretted, out of six. */
@@ -1103,8 +1103,8 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     const param_def_t *p = find_param(key);
     if (!p) return -1;   /* NEGATIVE for an unknown key: 0 would claim the value is "" */
     int i = (int)(p - PARAMS);
-    /* What HATCHET is playing with: a protocol override if one is set (a
-     * style HATCHET PLAYER chose), else the saved value. Turning the knob
+    /* What Hatchet is playing with: a protocol override if one is set (a
+     * style Hatchet PLAYER chose), else the saved value. Turning the knob
      * from here makes it yours (set_value); "state" saves only yours. */
     float v = eff(a, i);
     if (p->kind == K_TOGGLE) return snprintf(buf, buf_len, "%d", v >= 0.5f ? 1 : 0);

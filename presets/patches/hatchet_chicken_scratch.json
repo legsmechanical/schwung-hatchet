@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Chicken Scratch",
+  "name": "Hatchet Chicken Scratch",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Chicken Scratch",
+    "custom_name": "Hatchet Chicken Scratch",
     "synth": {
       "module": "hatchet",
       "config": {

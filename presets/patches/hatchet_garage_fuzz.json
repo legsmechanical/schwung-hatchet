@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Garage Fuzz",
+  "name": "Hatchet Garage Fuzz",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Garage Fuzz",
+    "custom_name": "Hatchet Garage Fuzz",
     "synth": {
       "module": "hatchet",
       "config": {

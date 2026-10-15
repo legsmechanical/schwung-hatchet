@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET New Wave Chug",
+  "name": "Hatchet New Wave Chug",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET New Wave Chug",
+    "custom_name": "Hatchet New Wave Chug",
     "synth": {
       "module": "hatchet",
       "config": {

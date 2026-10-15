@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Shoegaze Wall",
+  "name": "Hatchet Shoegaze Wall",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Shoegaze Wall",
+    "custom_name": "Hatchet Shoegaze Wall",
     "synth": {
       "module": "hatchet",
       "config": {

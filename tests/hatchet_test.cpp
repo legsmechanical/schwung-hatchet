@@ -223,7 +223,7 @@ int main() {
       int picked = 0; for (int s = 0; s < 6; s++) if (h->s[s].note == 52) picked = 1;
       check(picked, "CC 103 naming a note that is not sounding: the note is simply picked");
       midi(0x80, 52, 0); midi(0x80, 69, 0); midi(0x80, 72, 0); render_ms(60); check(held_count(h) == 0, "letting go releases everything"); }
-    { /* feel overrides: change what HATCHET does, never what it saves */
+    { /* feel overrides: change what Hatchet does, never what it saves */
       fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
       midi(0xB0, 107, 127); midi(0xB0, 106, 64); midi(0xB0, 22, 64);
       char b2[64]; api->get_param(inst, "ring", b2, sizeof b2);
@@ -239,7 +239,7 @@ int main() {
       fresh(); hatchet_t *h = (hatchet_t *)inst; char b3[64];
       midi(0xB0, 20, 8); midi(0xB0, 105, 64); midi(0xB0, 118, 127);
       api->get_param(inst, "pickup", b3, sizeof b3); int pk = atoi(b3); api->get_param(inst, "tone", b3, sizeof b3);
-      check(pk == 8 && fabsf(atof(b3) - 50.4f) < 0.5f && val(h, "strike") > 99, "CC 20 / 105 / 118 set Pickup (P90 Bridge), Tone and Pick Hard, shown on HATCHET's knobs");
+      check(pk == 8 && fabsf(atof(b3) - 50.4f) < 0.5f && val(h, "strike") > 99, "CC 20 / 105 / 118 set Pickup (P90 Bridge), Tone and Pick Hard, shown on Hatchet's knobs");
       char st[4096]; api->get_param(inst, "state", st, sizeof st);
       check(strstr(st, "\"pickup\":4.0") != NULL, "... as overrides: the saved Pickup is still yours"); }
     { /* Vel Bite: a harder hit is a harder pick */

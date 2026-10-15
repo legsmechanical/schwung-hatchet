@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Motown Chops",
+  "name": "Hatchet Motown Chops",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Motown Chops",
+    "custom_name": "Hatchet Motown Chops",
     "synth": {
       "module": "hatchet",
       "config": {

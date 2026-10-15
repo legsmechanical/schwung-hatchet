@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Minneapolis Funk",
+  "name": "Hatchet Minneapolis Funk",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Minneapolis Funk",
+    "custom_name": "Hatchet Minneapolis Funk",
     "synth": {
       "module": "hatchet",
       "config": {

@@ -1,8 +1,8 @@
 {
-  "name": "HATCHET Loud-Quiet",
+  "name": "Hatchet Loud-Quiet",
   "version": 1,
   "chain": {
-    "custom_name": "HATCHET Loud-Quiet",
+    "custom_name": "Hatchet Loud-Quiet",
     "synth": {
       "module": "hatchet",
       "config": {

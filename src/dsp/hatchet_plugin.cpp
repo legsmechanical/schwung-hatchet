@@ -98,7 +98,7 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 
 /* Per-pick random values the string model reads (pick position, strength,
  * click level, click brightness, pitch, pick width). */
-#define HATCHET_RND 6
+#define HATCHET_RND 8
 
 /* A free string whose output has stayed under this for this many blocks is
  * not computed at all. -100 dBFS, a quarter of a second: far below anything
@@ -162,6 +162,7 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define CC_LOOSE       117   /* feel: Loose                                       */
 #define CC_PICK_HARD   118   /* feel: Pick Hard                                   */
 #define CC_VEL_BITE     63   /* feel: Vel Bite                                    */
+#define CC_NOISE        62   /* feel: Noise (the hands' incidental sounds)        */
 
 /* ======================================================================== *
  *  Parameters
@@ -236,7 +237,7 @@ static const param_def_t PARAMS[] = {
     {"roll",     "Roll",        NULL,                K_HOST,     0, 150,   0, "ms"},
     {"drones",   "Drones",      NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"mute",     "Palm Mute",   NULL,                K_TOGGLE,   0,   1,   0, NULL},
-    {"mute_dep", "Mute Depth",  NULL,                K_HOST,     0, 100,  60, "%"},
+    {"mute_dep", "Mute Depth",  NULL,                K_HOST,     0, 100,  48, "%"},
     {"dead",     "Dead Notes",  NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"choke",    "Choke",       NULL,                K_HOST,     0, 250,   0, "ms"},
     {"legato",   "Auto Legato", NULL,                K_TOGGLE,   0,   1,   1, NULL},
@@ -249,6 +250,9 @@ static const param_def_t PARAMS[] = {
     {"pw_range", "Bend Range",  "Midi_PitchWheel_range", K_NUM,  0,  12,   2, "st"},
     {"sens",     "Vel Sens",    NULL,                K_HOST,     0, 100, 100, "%"},
     {"bend_to",  "Bend",        NULL,                K_ENUM,     0,   1,   0, NULL},
+    /* The hands' incidental sounds on one knob: lifts, shifts, thuds, rubs,
+     * fret buzz. Appended: state is by key, but keep the old order intact. */
+    {"noise",    "Noise",       "Noise",             K_NUM,      0, 100,  50, "%"},
 };
 #define HATCHET_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -805,8 +809,8 @@ static const char *kUiHierarchy =
    "\"params\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\",\"drones\"]},"
  "\"mute\":{\"name\":\"Muting\",\"knobs\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"],"
    "\"params\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"]},"
- "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\"],"
-   "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\"]},"
+ "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"noise\"],"
+   "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"noise\"]},"
  "\"pick\":{\"name\":\"Pick\",\"knobs\":[\"strike\",\"vel_bite\",\"depth\",\"ring\"],"
    "\"params\":[\"strike\",\"vel_bite\",\"depth\",\"ring\"]},"
  "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\",\"bend_to\"],"
@@ -1014,6 +1018,7 @@ static void protocol_cc(hatchet_t *a, int cc, int v) {
         case CC_LOOSE:       set_override(a, param_index("loose"), f * 100.0f); break;
         case CC_PICK_HARD:   set_override(a, param_index("strike"), f * 100.0f); break;
         case CC_VEL_BITE:    set_override(a, param_index("vel_bite"), f * 100.0f); break;
+        case CC_NOISE:       set_override(a, param_index("noise"), f * 100.0f); break;
     }
 }
 
@@ -1052,7 +1057,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                         if (a->s[s].sustained) string_release(&a->s[s]);
             } else if (d1 == 123 || d1 == 120) {
                 all_notes_off(a);
-            } else if (d1 == CC_PICK_POS || d1 == CC_VEL_BITE || (d1 >= 20 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
+            } else if (d1 == CC_PICK_POS || d1 == CC_VEL_BITE || d1 == CC_NOISE || (d1 >= 20 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
                 protocol_cc(a, d1, d2);
             }
             break;

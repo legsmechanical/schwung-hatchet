@@ -40,6 +40,11 @@ import("params.lib");
 
 // ── GUITAR PROTOTYPE controls ──────────────────────────────────────────────
 looseAmt  = hslider("Loose[unit:%]", 60, 0, 100, 1) / 100;
+// Noise: the hands' incidental sounds, all on one knob — a finger lifting off a
+// fretted string, the squeak of a hand moving between chords on the wound
+// strings, a hammer-on's thud, the rub of a slide or a bend, a hard pick
+// rattling the string against the frets. 50 is a player; 0 is a sequencer.
+handsNoise = hslider("Noise[unit:%]", 50, 0, 100, 1) / 100;
 pickPos01 = hslider("Pick_Position[unit:%]", 40, 0, 100, 0.01) / 100;
 pickupCfg = nentry("Pickup_Config", 0, 0, 10, 1);
 openKey   = nentry("String_Open", 40, 0, 127, 1);   // which string this voice IS
@@ -83,6 +88,15 @@ CLICK_GAIN = 0.4;
 PICK_GAIN = 0.9;
 HAMMER = 0.04;
 HAMMER_LEVEL = 0.3;
+HAMMER_THUD = 0.010;  // the fingertip hitting the fret: a dull knock under the new note
+PULL = 0.10;          // a pull-off is a small pluck: the finger snags the string as it leaves
+LIFT = 0.020;         // a finger lifting off a fretted string flicks it, then the string stops
+LIFT_RUB = 0.004;     // ... and rubs it as it goes
+SHIFT_SQUEAK = 0.020; // the hand moving to a new position drags along the wound strings
+BEND_RUB = 0.004;     // a bend drags the string across the fret
+SLIDE_WOBBLE = 0.08;  // semitones: a sliding finger's pressure is never quite even
+BUZZ = 0.18;          // a hard pick on a wound string slaps it against the frets
+BUZZ_AT = 0.35;
 // A fretted note ends at a fret wire with a fingertip behind it; an open string
 // at the bone nut. The fingertip takes a little energy and a little top.
 FRET_LOSS = 0.30;    // the decay rate (dB/s) is this much faster when fretted
@@ -98,6 +112,8 @@ bass(couple) = result, bridgeWave with {
     // it does not strike), so the knock is for fast re-frets only — the wrapper
     // sends a hammer at 0.6 ms per fret and a slide at 18.
     hammerTrig = (key != key') * (articulationLegato > 0.5) * (ot.input.gate > 0.5) * (1 - trigger) * (glideTime < 0.002);
+    hammerOnTrig = hammerTrig * (key > key');      // up: the finger comes down on the fret
+    pullTrig = hammerTrig * (key < key');          // down: the finger leaves, snagging the string
     fOpen = ba.midikey2hz(openKey);
     // ── CONTROL-RATE PITCH ─────────────────────────────────────────────────
     // Where the note is HEADED, from sliders alone, so Faust evaluates it once
@@ -174,7 +190,15 @@ bass(couple) = result, bridgeWave with {
     bounceEfficiencyMuted = 0.5;
     // Palm mute: up to 900 dB/s (a full chug is gone in ~70 ms). Square law, so
     // the knob's middle is a half-mute that still rings (40% = 144 dB/s).
-    articulationMuteTerm = dBps2eff(muteRaw*muteRaw*900 + deadRaw*1500);
+    // Hatchet: the palm is never pressed the same twice (Loose), and it settles
+    // into the strings AFTER the pick: the first ~30 ms of a chug ring at a
+    // quarter of the damping, then the palm takes it. Both ends are worked
+    // out per note (control rate); only the blend between them runs per sample.
+    muteVar = muteRaw * (1 + 0.3*rnd(6)) : max(0) : min(1);
+    muteTermFull = dBps2eff(muteVar*muteVar*900 + deadRaw*1500);
+    muteTermBite = dBps2eff(muteVar*muteVar*900*0.25 + deadRaw*1500);
+    muteBite = en.ar(0, 0.03, trigger) * (muteRaw > 0);
+    articulationMuteTerm = it.interpolate_linear(muteBite, muteTermFull, muteTermBite);
     // ── SCHWUNG PORT ADDITION (not upstream) ──────────────────────────────
     // The released string damps to bounceEfficiencyRelease instead of straight
     // to bounceEfficiencyMuted.
@@ -194,7 +218,7 @@ bass(couple) = result, bridgeWave with {
     // upstream's release, and ringTerm 1 gives the OPEN efficiency, so a fully
     // rung note decays exactly as a held one does.
     ringRateMuted = max(1e-6, 0 - log(bounceEfficiencyMuted));
-    ringRateOpen  = max(1e-6, 0 - log(bounceEfficiencyOpen*articulationMuteTerm));
+    ringRateOpen  = max(1e-6, 0 - log(bounceEfficiencyOpen*muteTermFull));
     bounceEfficiencyRelease = exp(0 - exp(it.interpolate_linear(ringRaw, log(ringRateMuted), log(ringRateOpen))));
     // ── The damping lifts INSTANTLY at a pick, and falls smoothly ────────────
     // Upstream smooths the gate and then ramps the result over 2 ms, in both
@@ -221,7 +245,7 @@ bass(couple) = result, bridgeWave with {
 
     // stringFilter = fi.lowpass(1, stringCutoff);
     loopTilt = (it.interpolate_linear(stringBrightness, 0.1, 0.04) * ba.if(wound, 1.3, 0.75) + FRET_TILT*fretted
-               + SLIDE_TILT*min(1, slideSpeed/40) + muteRaw*0.15) * loopScale;
+               + SLIDE_TILT*min(1, slideSpeed/40) + muteVar*0.15) * loopScale;
     // ^ a palm on the strings takes the top off first: the thud of a chug
     stringFilter = ot.filter.pinking(loopTilt);
     
@@ -267,7 +291,9 @@ bass(couple) = result, bridgeWave with {
     fretTick = (floor(key : ratelimit(slideRate) : +(0.5)) != floor(key : ratelimit(slideRate) : +(0.5))') * (glideNow > 0.5);
     // stringSlide = ba.line(articulationLegato * 80/1000*ma.SR) : quantizeFrets;
     tensionBend = en.ar(0.001, 0.25, trigger) * pickSpeed*pickSpeed * 0.20 * looseAmt;   // up to 20 cents
-    stringNote = key : stringSlide : +(shift) : clampNote : ot.smoothWaveguide : +(tensionBend + 0.03*rnd(4));
+    // a sliding finger's pressure wavers, and so does the pitch it holds
+    slideWobble = no.noise : fi.lowpass(1, 9) * 4 * SLIDE_WOBBLE * min(1, slideSpeed/20) * (glideTime >= 0.002) * (0.5 + looseAmt);
+    stringNote = key : stringSlide : +(shift) : clampNote : ot.smoothWaveguide : +(tensionBend + 0.03*rnd(4) + slideWobble);
     stringFreq = ba.midikey2hz(stringNote) * fineTune; // Smooth prevents accidental pops/brightness
     stringLength = pm.f2l(stringFreq)/2;
 
@@ -338,8 +364,19 @@ bass(couple) = result, bridgeWave with {
     // windings, a band of noise that rises with how fast it moves. Plain
     // strings are smooth. It goes into the string at the pick point like the
     // pick's own scrape, so the pickups colour it as they colour the string.
-    squeakEnergy = no.noise : fi.bandpass(1, 1400, 4200)
-                 * SQUEAK * wound * min(1, slideSpeed/40) * (glideTime >= 0.002);
+    // (Hatchet: plain strings rub too, more quietly; and all of it is Noise's.)
+    // One noise source, one band, for every rub the hand makes: a slide, a
+    // bend, a hand moving between chords, a finger leaving a string.
+    rubBand = no.noise : fi.bandpass(1, 1100, 4200);
+    trigEdge = (trigger > 0) * (trigger' <= 0);
+    keyAtPick = key : ba.sAndH(trigEdge);
+    shiftTrig = trigEdge * wound * (abs(key - keyAtPick') >= 2);   // re-picked somewhere else: the hand moved
+    gateFall = (ot.input.gate < 0.5) * (ot.input.gate' >= 0.5) * fretted;
+    rubAmt = SQUEAK * ba.if(wound, 1, 0.35) * min(1, slideSpeed/40) * (glideTime >= 0.002) * (0.4 + 1.2*handsNoise)
+           + BEND_RUB * min(1, bendSpeed/15) * handsNoise * 2
+           + SHIFT_SQUEAK * en.ar(0.006, 0.07, shiftTrig) * handsNoise * 2 * (1 + 0.5*rnd(7))
+           + LIFT_RUB * en.ar(0.001, 0.03, gateFall) * handsNoise * 2;
+    squeakEnergy = rubBand * rubAmt;
 
     bounce(efficiency, signal) = result with {
         // TODO: Nonlinear efficiency?
@@ -347,8 +384,14 @@ bass(couple) = result, bridgeWave with {
         xc = signal : max(-1) : min(1);
         result = (xc - k*xc*xc*xc) * efficiency;
     };
+    // Fret buzz: a hard pick on a wound string swings it into the frets, which
+    // clip its swing — a rattle on the attack that goes as the note settles.
+    // Decided per pick (control rate); costs a min/max per sample.
+    buzzAmt = BUZZ * handsNoise * 2 * wound * max(0, pickSpeed - 0.7) / 0.3;
+    buzz(x) = x - buzzAmt*(x - max(0 - BUZZ_AT, min(BUZZ_AT, x)));
 
     bridge = pm.lTermination(_
+        : buzz
         : bounce(-bounceEfficiency)
         : bridgeFilter
         , pm.basicBlock);
@@ -393,8 +436,19 @@ bass(couple) = result, bridgeWave with {
         // than a long one (measured: +7 dB around the 12th-17th fret of the high
         // E against the low E). A real neck is close to even; this trims it.
         neckTrim = ba.db2linear(0 - 0.15*min(20, max(0, ctlNote - 60)));
-        tickPulse = en.ar(0.0002, 0.0012, fretTick) * FRET_TICK * (((left+right) >= 0)*2 - 1);
-        finalExcite = (appliedThump+appliedClick)*neckTrim+hammerPulse+tickPulse;
+        // each fret wire a slide crosses clicks at its own strength
+        tickPulse = en.ar(0.0002, 0.0012, fretTick) * FRET_TICK * (0.4 + 1.2*handsNoise)
+                  * (1 + 0.6*(no.noise : ba.sAndH(fretTick))) * (((left+right) >= 0)*2 - 1);
+        stringSign = ((left+right) >= 0)*2 - 1;
+        // a hammer-on: the fingertip hits the fret as well as the string
+        hammerThud = (no.noise : fi.lowpass(2, 2200)) * en.ar(0.0002, 0.004, hammerOnTrig)
+                   * HAMMER_THUD * (0.5 + handsNoise) * (1 + 0.4*rnd(7)) * it.interpolate_linear(pickSpeed, 0.5, 1);
+        // a pull-off: the finger snags the string as it leaves — a small pluck
+        pullPulse = en.ar(0.0004, 0.0025, pullTrig) : fi.lowpass(1, ctlFreq*3)
+                  * PULL * (1 + 0.3*rnd(7)) * it.interpolate_linear(pickSpeed, 0.5, 1) * stringSign : *(hammerNeed);
+        // a finger lifting off a fretted string flicks it as it goes
+        liftPulse = en.ar(0.0003, 0.002, gateFall) : fi.lowpass(1, ctlFreq*2) * LIFT * handsNoise * 2 * stringSign;
+        finalExcite = (appliedThump+appliedClick)*neckTrim+hammerPulse+tickPulse+hammerThud+pullPulse+liftPulse;
         extraThump = it.interpolate_linear(articulationMute, mixThump, 1.5) * fingerTravel01Pow;
         // a pickup cannot be past the fretting finger: cap the tap at the middle of the sounding length
         tap(pos, gain) = _ <: (_, de.fdelay(512, min(pos*ma.SR/fOpen, 0.5*ma.SR/ctlFreq))) : - : *(gain);

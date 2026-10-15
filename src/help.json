@@ -91,7 +91,16 @@
       "Hand Pos, Position.",
       "Vibrato, Rate,",
       "Delay: on a held",
-      "lead note."
+      "lead note.",
+      "",
+      "Noise: the hands'",
+      "own sounds. Fingers",
+      "lifting, squeaks",
+      "between chords,",
+      "hammer thuds, slide",
+      "and bend rub, fret",
+      "buzz on hard picks.",
+      "0 is a sequencer."
      ]
     }
    ]

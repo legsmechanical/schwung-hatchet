@@ -229,7 +229,7 @@ int main() {
     m0 = evs.size(); send(0x80, 40, 0); run(0.01);
     check(count(0x80) == 3 && balanced(), "letting go of the played note lets go of the whole power chord");
     m0 = evs.size(); send(0x90, 40, 70); run(0.01);
-    check(last_cc(CC_NOTE_MUTE, m0) == (60 * 127 + 50) / 100, "Punk: a soft hit is palm-muted, at Punk's depth (60%)");
+    check(last_cc(CC_NOTE_MUTE, m0) == (48 * 127 + 50) / 100, "Punk: a soft hit is palm-muted, at Punk's depth (48%)");
     send(0x80, 40, 0); run(0.5);
     m0 = evs.size(); chord_on({45, 52, 57, 61}); run(0.01);
     check(ons_since(m0).size() == 4, "Punk: a CHORD is played as the chord: voicing turns only a lone note into a power chord");

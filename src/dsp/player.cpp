@@ -264,7 +264,6 @@ static const param_def_t PARAMS[] = {
     {"mode",       "Mode",        K_ENUM,  0,   2,   2, NULL},
     {"style",      "Style",       K_ENUM,  0,   N_STYLES - 1, 0, NULL},
     {"pattern",    "Pattern",     K_ENUM,  0,   STYLE_PATTERNS - 1, 0, NULL},
-    {"section",    "Section",     K_ENUM,  0,   1,   1, NULL},
     {"intensity",  "Intensity",   K_INT,   0, 100,  50, "%"},
     {"swing",      "Swing",       K_INT,   0,  75,   0, "%"},
     {"swing_on",   "Swing On",    K_ENUM,  0,   1,   0, NULL},
@@ -295,7 +294,6 @@ static const param_def_t PARAMS[] = {
 #define N_PARAMS ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
 static const char *kModeOpts[]     = {"Off", "Shape", "Pattern"};
-static const char *kSectionOpts[]  = {"Verse", "Chorus"};
 static const char *kOffOn[]        = {"Off", "On"};
 static const char *kSwingOpts[]    = {"16ths", "8ths"};
 static const char *kTempoOpts[]    = {"Host", "Manual"};
@@ -309,7 +307,7 @@ static const char *kStyleOpts[N_STYLES];
 static int enum_opts(const char *key, const char *const **opts) {
     static const struct { const char *key; const char *const *opts; int n; } t[] = {
         {"mode", kModeOpts, 3}, {"style", kStyleOpts, N_STYLES},
-        {"section", kSectionOpts, 2}, {"latch", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
+        {"latch", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
         {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"scale", kScaleOpts, N_SCALES},
         {"voicing", kVoicingOpts, 6}, {"voicing_hi", kVoicingOpts, 6}, {"lift", kOffOn, 2},
         {"legato", kOffOn, 2}, {"mute_rule", kMuteRuleOpts, 3}, {"ghost", kOffOn, 2}, {"choke_on", kChokeOnOpts, 3},
@@ -705,7 +703,9 @@ static void play_token(player_t *p, out_t *o, char t, int64_t step) {
     float inten = (float)val(p, "intensity") / 100.0f;
     if (weak && t != 'b' && rnd01(p) > inten * 2.0f) return;
 
-    int verse = val(p, "section") == 0;
+    /* Patterns say what is muted (m, ! @ # $); a strum is open. (Section —
+     * Verse muting every strum — retired 2026-10-15: the grooves do it now.) */
+    const int verse = 0;
     /* The style's hand on the chord, as in Shape: a lone held note is voiced
      * (Power 5 holds as a power chord), a chord can be lifted up the neck. */
     int c[MAX_NOTES], n = 0;
@@ -996,7 +996,7 @@ static int build_params_json(const player_t *p, char *buf, int len) {
 /* Pages. Each parameter is on exactly one page, typed, so the host's table
  * (built from every level) has each once. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
-    {"root",   "HATCHET PLAYER", {"mode", "style", "pattern", "section", "intensity", "swing", "humanize", "latch", NULL}},
+    {"root",   "HATCHET PLAYER", {"mode", "style", "pattern", "intensity", "swing", "humanize", "latch", NULL}},
     {"song",   "Song",           {"tempo_src", "bpm", "key", "scale", "swing_on", NULL}},
     {"hands",  "Hands",          {"stroke", "voicing", "voicing_hi", "voice_split", "lift", "legato", NULL}},
     {"mute",   "Muting",         {"mute_rule", "mute_dep", "accent", "split", "ghost", "ghost_vel", "choke", "choke_on", NULL}},

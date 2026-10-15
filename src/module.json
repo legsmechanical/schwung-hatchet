@@ -93,16 +93,6 @@
               "default": 0
             },
             {
-              "key": "section",
-              "name": "Section",
-              "type": "enum",
-              "options": [
-                "Verse",
-                "Chorus"
-              ],
-              "default": 1
-            },
-            {
               "key": "intensity",
               "name": "Intensity",
               "type": "int",
@@ -159,7 +149,6 @@
             "mode",
             "style",
             "pattern",
-            "section",
             "intensity",
             "swing",
             "humanize",

@@ -94,13 +94,14 @@ int main() {
     fresh(); api->set_param(inst, "pattern", "Buzzcocks 16ths"); chord_on(E); run(1.0);
     check(count(0xB0, CC_NEXT_STROKE, 127) >= 1, "Buzzcocks 16ths: upstrokes are sent as upstrokes");
 
-    fresh(); api->set_param(inst, "pattern", "Downstrums"); api->set_param(inst, "section", "Verse"); chord_on(E); run(1.0);
-    bool verse_mute = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NOTE_MUTE && e.b > 0) verse_mute = true;
-    check(verse_mute, "Section Verse: the strums are palm-muted");
-    api->set_param(inst, "section", "Chorus"); evs.clear(); run(2.0);
-    bool chorus_open = true, any = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NOTE_MUTE) { any = true; if (e.b) chorus_open = false; }
-    chorus_open = chorus_open && any;
-    check(chorus_open, "Section Chorus: the mute comes off");
+    /* No Section: a pattern says what is muted. An open groove plays open; a muted one, muted. */
+    fresh(); api->set_param(inst, "pattern", "Downstrums"); chord_on(E); run(1.0);
+    bool open_ok = true, any = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NOTE_MUTE) { any = true; if (e.b) open_ok = false; }
+    check(any && open_ok, "an open groove (Downstrums) is played open");
+    fresh(); api->set_param(inst, "pattern", "New Wave: 1A Muted 8ths"); chord_on(E); run(1.0);
+    bool muted_ok = false; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == CC_NOTE_MUTE && e.b > 0) muted_ok = true;
+    check(muted_ok, "a muted groove (New Wave 1A Muted 8ths) is palm-muted");
+    { char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj); check(strstr(hj, "\"section\"") == NULL, "Section is gone from the pages"); }
 
     fresh(); api->set_param(inst, "pattern", "Maiden Gallop"); chord_on({40, 47, 52}); run(1.0);
     bool chug = false, open = false;

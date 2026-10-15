@@ -33,7 +33,7 @@ Literal, Shred-lite and Custom play Natural's (Downstrums, Down-Up 8ths, Bass-St
 keep style and pattern by name, so adding patterns never changes what one plays.
 
 **Pages**
-- *Main:* Mode · Style · Pattern · Section (Verse palm-mutes, Chorus opens) · Intensity (below 50
+- *Main:* Mode · Style · Pattern · Intensity (below 50
   thins the weak hits, above 50 fills upstrokes) · Swing · Humanize · Latch
 - *Song:* Tempo From (Host / Manual) · Tempo · Key (Host / Off / C…B) · Scale · Swing On
 - *Hands:* Picking (Alternate / Down Only / Beat 8ths / Beat 16ths) · Low and High Voicing either

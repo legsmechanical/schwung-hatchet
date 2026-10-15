@@ -14,15 +14,11 @@
     "ui_hierarchy": {
       "modes": null,
       "levels": {
-        "presets": {
-          "name": "Presets",
-          "label": "Preset",
-          "list_param": "preset",
-          "count_param": "preset_count",
-          "name_param": "preset_name"
-        },
         "root": {
           "label": "HATCHET PLAYER",
+          "list_param": "preset",
+          "count_param": "preset_count",
+          "name_param": "preset_name",
           "params": [
             {
               "key": "mode",
@@ -143,10 +139,6 @@
                 "On"
               ],
               "default": 0
-            },
-            {
-              "level": "presets",
-              "label": "Presets"
             },
             {
               "level": "song",

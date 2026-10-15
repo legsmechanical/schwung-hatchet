@@ -311,8 +311,8 @@ int main() {
     fresh(); { char b3[256];
       api->get_param(inst, "preset_count", b3, sizeof b3); check(atoi(b3) == N_PRESETS && N_PRESETS >= 30, "preset_count serves the built-in presets");
       char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj);
-      check(strstr(hj, "\"presets\":{\"name\":\"Presets\",\"label\":\"Preset\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"}") != NULL
-            && strstr(hj, "{\"level\":\"presets\",\"label\":\"Presets\"}") != NULL, "a Presets page, declared as OB-Xd's is, and linked from the main page");
+      check(strstr(hj, "\"root\":{\"label\":\"HATCHET PLAYER\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"") != NULL
+            && strstr(hj, "\"presets\"") == NULL, "the presets are on root: the first page");
       int thrash = -1; for (int j = 0; j < N_PRESETS; j++) if (!strcmp(kPresets[j].name, "Thrash Machine")) thrash = j;
       char idx[8]; snprintf(idx, sizeof idx, "%d", thrash);
       api->set_param(inst, "preset", idx); api->get_param(inst, "preset_name", b3, sizeof b3);

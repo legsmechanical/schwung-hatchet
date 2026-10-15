@@ -1028,12 +1028,15 @@ static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
 #define N_PAGES ((int)(sizeof(kPages) / sizeof(kPages[0])))
 
 static int build_hierarchy(const player_t *p, char *buf, int len) {
-    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{"
-        "\"presets\":{\"name\":\"Presets\",\"label\":\"Preset\",\"list_param\":\"preset\","
-        "\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"},");
+    /* The built-in presets are on ROOT, so they are the first page: a level
+     * that carries list_param / count_param is planned as its preset browser
+     * first and its knobs after, and root is planned first. (They were a
+     * level of their own, reached from root's menu: a page further in.) */
+    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{");
     for (int g = 0; g < N_PAGES && n < len - 2048; g++) {
-        n += snprintf(buf + n, len - n, "%s\"%s\":{\"%s\":\"%s\",\"params\":[", g ? "," : "", kPages[g].id,
-                      g ? "name" : "label", kPages[g].name);
+        n += snprintf(buf + n, len - n, "%s\"%s\":{\"%s\":\"%s\",%s\"params\":[", g ? "," : "", kPages[g].id,
+                      g ? "name" : "label", kPages[g].name,
+                      g ? "" : "\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\",");
         int k = 0;
         for (; kPages[g].keys[k]; k++) {
             if (k) n += snprintf(buf + n, len - n, ",");
@@ -1041,7 +1044,6 @@ static int build_hierarchy(const player_t *p, char *buf, int len) {
             else n += param_json(p, buf + n, len - n, pidx(kPages[g].keys[k]));
         }
         if (g == 0) {
-            n += snprintf(buf + n, len - n, ",{\"level\":\"presets\",\"label\":\"Presets\"}");
             for (int s = 1; s < N_PAGES; s++)
                 n += snprintf(buf + n, len - n, ",{\"level\":\"%s\",\"label\":\"%s\"}", kPages[s].id, kPages[s].name);
         }

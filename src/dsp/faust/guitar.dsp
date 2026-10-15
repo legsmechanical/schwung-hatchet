@@ -286,14 +286,14 @@ bass(couple) = result, bridgeWave with {
     // 9 ms bend through the fret between. Josh: "the hammer-ons and pull offs
     // are bending pitch. that's not how they work.")
     hammerMode = glideTime < 0.002;
-    stringSlide = _ <: ba.if(hammerMode, _, (ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.012))) : +(slideKey) : quantizeFrets;
+    stringSlide = _ <: ba.if(hammerMode, _, (ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.004))) : +(slideKey) : quantizeFrets;
     // What the fretting hand is doing to the pitch — slides, bends, vibrato —
     // and how fast. Moving a finger along or across a string under pressure
     // costs it energy (friction), and a slide clicks over each fret wire.
     // Speed is read from the hand's SMOOTH travel, not from the fretted pitch:
     // that moves in steps (frets), so its rate was zero between frets and a
     // one-sample spike at each — and the friction almost never applied.
-    handTravel = key : ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.012);
+    handTravel = key : ratelimit(slideRate) : ot.smoothing.smoothT60(glideTerm*0.004);
     speedOf(x) = x - x' : abs : *(ma.SR) : min(400);                                  // semitones per second
     slideSpeed = speedOf(handTravel + slideKey) : si.smooth(ba.tau2pole(0.004));
     bendSpeed = speedOf(shift) : si.smooth(ba.tau2pole(0.004));

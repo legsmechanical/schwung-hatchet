@@ -327,6 +327,15 @@
         "max": 100,
         "default": 50,
         "unit": "%"
+      },
+      {
+        "key": "slide_ms",
+        "name": "Slide Time",
+        "type": "int",
+        "min": 2,
+        "max": 60,
+        "default": 12,
+        "unit": "ms"
       }
     ]
   },
@@ -421,7 +430,8 @@
           "vib",
           "vib_rate",
           "vib_dly",
-          "noise"
+          "noise",
+          "slide_ms"
         ],
         "params": [
           "legato",
@@ -430,7 +440,8 @@
           "vib",
           "vib_rate",
           "vib_dly",
-          "noise"
+          "noise",
+          "slide_ms"
         ]
       },
       "pick": {

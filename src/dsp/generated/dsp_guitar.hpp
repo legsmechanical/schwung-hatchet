@@ -1340,7 +1340,7 @@ class DSP_Guitar : public dsp {
 			float fTemp2 = 1.0f - fConst31 * fTemp1;
 			fRec27[0] = fSlow43 * fTemp2 + fConst31 * fTemp1 * fRec27[1];
 			fRec28[0] = fSlow44 * fTemp2 + fConst31 * fTemp1 * fRec28[1];
-			float fTemp3 = 0.012f * std::max<float>(fRec27[0], fRec28[0]);
+			float fTemp3 = 0.004f * std::max<float>(fRec27[0], fRec28[0]);
 			int iTemp4 = std::fabs(fTemp3) < 1.1920929e-07f;
 			float fTemp5 = fTemp1 * ((iTemp4) ? 0.0f : std::exp(-(fConst32 / ((iTemp4) ? 1.0f : fTemp3))));
 			fRec29[0] = fRec29[1] + std::max<float>(-fSlow47, std::min<float>(fSlow47, fSlow22 - fRec29[1]));

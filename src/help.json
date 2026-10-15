@@ -100,7 +100,13 @@
       "hammer thuds, slide",
       "and bend rub, fret",
       "buzz on hard picks.",
-      "0 is a sequencer."
+      "0 is a sequencer.",
+      "",
+      "Slide Time: ms per",
+      "fret a slide takes.",
+      "A long slide takes",
+      "longer. 12 is quick,",
+      "60 a slow drag."
      ]
     }
    ]

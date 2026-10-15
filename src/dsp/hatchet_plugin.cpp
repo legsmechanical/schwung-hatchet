@@ -163,6 +163,7 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define CC_PICK_HARD   118   /* feel: Pick Hard                                   */
 #define CC_VEL_BITE     63   /* feel: Vel Bite                                    */
 #define CC_NOISE        62   /* feel: Noise (the hands' incidental sounds)        */
+#define CC_SLIDE_MS     61   /* feel: Slide Time, 2..60 ms per fret               */
 
 /* ======================================================================== *
  *  Parameters
@@ -253,6 +254,9 @@ static const param_def_t PARAMS[] = {
     /* The hands' incidental sounds on one knob: lifts, shifts, thuds, rubs,
      * fret buzz. Appended: state is by key, but keep the old order intact. */
     {"noise",    "Noise",       "Noise",             K_NUM,      0, 100,  50, "%"},
+    /* How fast a slide travels, ms per fret (was a fixed 18): a long slide
+     * takes longer, as a hand does. Wrapper-side: refret() writes Glide_Time. */
+    {"slide_ms", "Slide Time",  NULL,                K_HOST,     2,  60,  12, "ms"},
 };
 #define HATCHET_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -543,7 +547,7 @@ static void fire_pick(hatchet_t *a, hatchet_string_t *st) {
 static void refret(hatchet_t *a, int s, int note) {
     hatchet_string_t *st = &a->s[s];
     int interval = abs(note - st->note);
-    float glide_ms = (interval <= HATCHET_HAMMER_MAX) ? 0.6f : 18.0f;     /* ms per fret: a hammer, a slide */
+    float glide_ms = (interval <= HATCHET_HAMMER_MAX) ? 0.6f : val(a, "slide_ms");   /* ms per fret: a hammer, a slide */
     if (st->z_legato)   *st->z_legato   = 1.0f;
     if (st->z_glide_ms) *st->z_glide_ms = (FAUSTFLOAT)glide_ms;
     if (st->z_key)      *st->z_key      = (FAUSTFLOAT)note;
@@ -809,8 +813,8 @@ static const char *kUiHierarchy =
    "\"params\":[\"stroke\",\"strum\",\"strum_spd\",\"strum_rng\",\"up_rng\",\"roll\",\"drones\"]},"
  "\"mute\":{\"name\":\"Muting\",\"knobs\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"],"
    "\"params\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"]},"
- "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"noise\"],"
-   "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"noise\"]},"
+ "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"noise\",\"slide_ms\"],"
+   "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\",\"noise\",\"slide_ms\"]},"
  "\"pick\":{\"name\":\"Pick\",\"knobs\":[\"strike\",\"vel_bite\",\"depth\",\"ring\"],"
    "\"params\":[\"strike\",\"vel_bite\",\"depth\",\"ring\"]},"
  "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\",\"bend_to\"],"
@@ -1019,6 +1023,7 @@ static void protocol_cc(hatchet_t *a, int cc, int v) {
         case CC_PICK_HARD:   set_override(a, param_index("strike"), f * 100.0f); break;
         case CC_VEL_BITE:    set_override(a, param_index("vel_bite"), f * 100.0f); break;
         case CC_NOISE:       set_override(a, param_index("noise"), f * 100.0f); break;
+        case CC_SLIDE_MS:    set_override(a, param_index("slide_ms"), 2.0f + f * 58.0f); break;
     }
 }
 
@@ -1057,7 +1062,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                         if (a->s[s].sustained) string_release(&a->s[s]);
             } else if (d1 == 123 || d1 == 120) {
                 all_notes_off(a);
-            } else if (d1 == CC_PICK_POS || d1 == CC_VEL_BITE || d1 == CC_NOISE || (d1 >= 20 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
+            } else if (d1 == CC_PICK_POS || d1 == CC_VEL_BITE || d1 == CC_NOISE || d1 == CC_SLIDE_MS || (d1 >= 20 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
                 protocol_cc(a, d1, d2);
             }
             break;

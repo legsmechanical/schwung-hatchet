@@ -242,6 +242,28 @@ int main() {
       check(pk == 8 && fabsf(atof(b3) - 50.4f) < 0.5f && val(h, "strike") > 99, "CC 20 / 105 / 118 set Pickup (P90 Bridge), Tone and Pick Hard, shown on HATCHET's knobs");
       char st[4096]; api->get_param(inst, "state", st, sizeof st);
       check(strstr(st, "\"pickup\":4.0") != NULL, "... as overrides: the saved Pickup is still yours"); }
+    { /* Vel Bite: a harder hit is a harder pick */
+      fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "vel_bite", "60"); api->set_param(inst, "legato", "0");
+      const int si = param_index("strike");
+      midi(0xB0, 27, 1); midi(0x90, 40, 127); render_ms(30); float hard = *h->s[0].zone[si];
+      midi(0x80, 40, 0); render_ms(200); midi(0xB0, 27, 1); midi(0x90, 40, 30); render_ms(30); float soft = *h->s[0].zone[si];
+      printf("      (Vel Bite 60: pick hardness %.0f at velocity 127, %.0f at 30; the knob is at 50)\n", hard, soft);
+      check(hard > 70 && soft < 30, "Vel Bite: velocity moves pick hardness, per pick");
+      midi(0xB0, 63, 0); midi(0x80, 40, 0); render_ms(200); midi(0xB0, 27, 1); midi(0x90, 40, 127); render_ms(30);
+      check(fabsf(*h->s[0].zone[si] - 50) < 0.5f, "CC 63 overrides Vel Bite (0: velocity leaves the pick alone)"); }
+    { /* finger squeak: a slide on a WOUND string scrapes; a plain string does not */
+      auto hf_during_slide = [&](int from, int to, int string, bool slide) {
+          fresh(); api->set_param(inst, "loose", "0"); api->set_param(inst, "legato", "0"); render_ms(20);
+          midi(0xB0, 27, (uint8_t)string); midi(0x90, (uint8_t)from, 110); render_ms(150);
+          size_t m0 = pcm.size();
+          if (slide) { midi(0xB0, 28, 127); midi(0x90, (uint8_t)to, 100); }
+          render_ms(120);
+          double e = 0; size_t n = 0; for (size_t i = m0 + 2; i < pcm.size(); i += 2) { double d = (double)pcm[i] - 2.0 * pcm[i - 2] + (i >= m0 + 4 ? pcm[i - 4] : 0); e += d * d; n++; }
+          return 10 * log10(e / (n + 1) + 1e-9); };
+      double woundSlide = hf_during_slide(45, 52, 2, true), woundHeld = hf_during_slide(45, 52, 2, false);
+      double plainSlide = hf_during_slide(64, 71, 6, true), plainHeld = hf_during_slide(64, 71, 6, false);
+      printf("      (top-end energy, slide minus held: wound A string %+.1f dB, plain high E %+.1f dB)\n", woundSlide - woundHeld, plainSlide - plainHeld);
+      check(woundSlide - woundHeld > (plainSlide - plainHeld) + 3, "finger squeak: a slide on a wound string adds a scrape a plain string does not"); }
     { /* vibrato: on a held lead note or a held double-stop, never a chord */
       fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "vib", "40"); api->set_param(inst, "vib_dly", "100"); render_ms(20);
       auto wobble = [&](int s) { float lo = 1, hi = -1; for (int i = 0; i < 60; i++) { render_ms(3); float w = *h->s[s].z_pitchwheel; lo = fminf(lo, w); hi = fmaxf(hi, w); } return hi - lo; };

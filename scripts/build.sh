@@ -39,6 +39,7 @@ mkdir -p build "dist/$ID"
 ${CROSS_PREFIX}g++ -g -O3 -mcpu=cortex-a72 -ffast-math -shared -fPIC -std=c++14 -Wno-comment \
     src/dsp/hatchet_plugin.cpp -o build/dsp.so -Isrc/dsp -lm
 cat src/module.json > "dist/$ID/module.json"
+cat src/help.json > "dist/$ID/help.json"
 cat src/ui.js > "dist/$ID/ui.js"
 cat build/dsp.so > "dist/$ID/dsp.so"
 chmod +x "dist/$ID/dsp.so"

@@ -161,6 +161,7 @@ static const int kOpen[HATCHET_STRINGS] = {40, 45, 50, 55, 59, 64};   /* E2 A2 D
 #define CC_BRIGHT      116   /* feel: Brightness                                  */
 #define CC_LOOSE       117   /* feel: Loose                                       */
 #define CC_PICK_HARD   118   /* feel: Pick Hard                                   */
+#define CC_VEL_BITE     63   /* feel: Vel Bite                                    */
 
 /* ======================================================================== *
  *  Parameters
@@ -223,6 +224,7 @@ static const param_def_t PARAMS[] = {
     {"sustain",  "Sustain",     "Sustain",           K_NUM,      0, 100, 100, "%"},
     {"strike",   "Pick Hard",   "StrikeHardness",    K_NUM,      0, 100,  50, "%"},
     {"depth",    "Pick Depth",  "Pick_Depth",        K_NUM,      0, 200, 100, "%"},
+    {"vel_bite", "Vel Bite",    NULL,                K_HOST,     0, 100,  30, "%"},
     {"gain",     "Volume",      NULL,                K_HOST,   -60,   6,   0, "dB"},
     /* the hands */
     {"ring",     "Ring",        "Ring",              K_NUM,      0, 100,   0, "%"},
@@ -507,6 +509,16 @@ static void fire_pick(hatchet_t *a, hatchet_string_t *st) {
     if (st->z_trigger)  *st->z_trigger  = 0.0f;
     if (st->z_gate)     *st->z_gate     = 1.0f;
     if (st->z_gain)     *st->z_gain     = (FAUSTFLOAT)st->ev_vel;
+    /* Vel Bite: a harder hit is also a harder PICK — brighter and more
+     * percussive — not only a louder one. Written to this string alone, at
+     * this pick, so the strings of one strum each get their own. */
+    {
+        const int si = param_index("strike");
+        if (st->zone[si]) {
+            float hard = val(a, "strike") + val(a, "vel_bite") * (st->ev_vel - 0.6f) * 1.5f;
+            *st->zone[si] = (FAUSTFLOAT)clampf(hard, 0.0f, 100.0f);
+        }
+    }
     if (st->z_key)      *st->z_key      = (FAUSTFLOAT)st->ev_note;
     st->pending = st->ev_vel;
     st->onset = st->ev_at;
@@ -795,8 +807,8 @@ static const char *kUiHierarchy =
    "\"params\":[\"mute\",\"mute_dep\",\"dead\",\"choke\"]},"
  "\"hand\":{\"name\":\"Left Hand\",\"knobs\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\"],"
    "\"params\":[\"legato\",\"handpos\",\"position\",\"vib\",\"vib_rate\",\"vib_dly\"]},"
- "\"pick\":{\"name\":\"Pick\",\"knobs\":[\"strike\",\"depth\",\"ring\"],"
-   "\"params\":[\"strike\",\"depth\",\"ring\"]},"
+ "\"pick\":{\"name\":\"Pick\",\"knobs\":[\"strike\",\"vel_bite\",\"depth\",\"ring\"],"
+   "\"params\":[\"strike\",\"vel_bite\",\"depth\",\"ring\"]},"
  "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"pw_range\",\"sens\",\"bend_to\"],"
    "\"params\":[\"pw_range\",\"sens\",\"bend_to\"]}"
 "}}";
@@ -1001,6 +1013,7 @@ static void protocol_cc(hatchet_t *a, int cc, int v) {
         case CC_BRIGHT:      set_override(a, param_index("bright"), f * 100.0f); break;
         case CC_LOOSE:       set_override(a, param_index("loose"), f * 100.0f); break;
         case CC_PICK_HARD:   set_override(a, param_index("strike"), f * 100.0f); break;
+        case CC_VEL_BITE:    set_override(a, param_index("vel_bite"), f * 100.0f); break;
     }
 }
 
@@ -1039,7 +1052,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                         if (a->s[s].sustained) string_release(&a->s[s]);
             } else if (d1 == 123 || d1 == 120) {
                 all_notes_off(a);
-            } else if (d1 == CC_PICK_POS || (d1 >= 20 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
+            } else if (d1 == CC_PICK_POS || d1 == CC_VEL_BITE || (d1 >= 20 && d1 <= 31) || (d1 >= 102 && d1 <= 119)) {
                 protocol_cc(a, d1, d2);
             }
             break;

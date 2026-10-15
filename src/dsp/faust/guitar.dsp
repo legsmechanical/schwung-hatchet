@@ -77,6 +77,7 @@ pickupQ  = cfgSel((2.2,  1.6,  2.2,  1.6,  2.2,  1.5,  1.4,  1.5,  1.8,  1.6,  1
 FRICTION = 1.2;       // sliding along the string (legato slides, slide pads)
 BEND_FRICTION = 0.3;  // pushing across it (bends, vibrato): a held vibrato must not choke
 SLIDE_TILT = 0.06;    // a sliding fingertip also takes the top off (at full speed)
+SQUEAK = 0.012;       // a finger sliding on a WOUND string scrapes its windings
 FRET_TICK = 0.006;
 CLICK_GAIN = 0.4;
 PICK_GAIN = 0.9;
@@ -333,6 +334,12 @@ bass(couple) = result, bridgeWave with {
     // HATCHET: the pick's release now carries the string's brightness, so the
     // noise click is only the scrape on top of it.
     transientEnergy = clickNoise * transientEnv * CLICK_GAIN : transientFilter : *(pickSign);
+    // Finger squeak: a fingertip sliding along a wound string rubs over its
+    // windings, a band of noise that rises with how fast it moves. Plain
+    // strings are smooth. It goes into the string at the pick point like the
+    // pick's own scrape, so the pickups colour it as they colour the string.
+    squeakEnergy = no.noise : fi.bandpass(1, 1400, 4200)
+                 * SQUEAK * wound * min(1, slideSpeed/40) * (glideTime >= 0.002);
 
     bounce(efficiency, signal) = result with {
         // TODO: Nonlinear efficiency?
@@ -363,8 +370,8 @@ bass(couple) = result, bridgeWave with {
     // };
     //strike = pm.in; // Keep it simple
     strikePickup(thump, click, left, right, output) = (result_left, result_right, result_output) with {
-        result_left = left + finalExcite + couple;
-        result_right = right + finalExcite + couple;
+        result_left = left + finalExcite + couple + squeakEnergy;
+        result_right = right + finalExcite + couple + squeakEnergy;
         currentEnergy = (left+right):an.amp_follower(10/1000) :*(3);
         // Decided AT the pick and held for the note. Upstream reads it live,
         // so the pick's own click and the first reflections of its own pluck

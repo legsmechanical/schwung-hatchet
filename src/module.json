@@ -101,6 +101,15 @@
         "unit": "%"
       },
       {
+        "key": "vel_bite",
+        "name": "Vel Bite",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 30,
+        "unit": "%"
+      },
+      {
         "key": "gain",
         "name": "Volume",
         "type": "int",
@@ -417,11 +426,13 @@
         "name": "Pick",
         "knobs": [
           "strike",
+          "vel_bite",
           "depth",
           "ring"
         ],
         "params": [
           "strike",
+          "vel_bite",
           "depth",
           "ring"
         ]

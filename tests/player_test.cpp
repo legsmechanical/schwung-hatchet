@@ -22,10 +22,11 @@ static std::vector<Ev> evs;
 static host_api_v1_t host;
 
 static void check(bool ok, const char *what) { printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) fails++; }
-/* Pattern (a code) and Groove (its name), as the screen shows them: "1B Gallop" */
+/* What Pattern is on, as the screen shows it: Groove reads the full name,
+ * "1B Gallop", or "---" for a code the style lacks. */
 static void full_pattern(char *out, int len) {
-    char c[16], g[64]; api->get_param(inst, "pattern", c, sizeof c); api->get_param(inst, "groove", g, sizeof g);
-    snprintf(out, len, "%s %s", c, g);
+    char g[64]; api->get_param(inst, "groove", g, sizeof g);
+    snprintf(out, len, "%s", g);
 }
 static void fresh(bool transport = true) {
     if (inst) api->destroy_instance(inst);
@@ -186,11 +187,26 @@ int main() {
     { char cp[16384]; api->get_param(inst, "chain_params", cp, sizeof cp);
       check(strstr(cp, "\"key\":\"pattern\",\"name\":\"Pattern\",\"type\":\"enum\",\"options\":[\"1A\",\"1B\",\"1C\",\"1D\",\"2A\"") != NULL
             && strstr(cp, "\"4D\"]") != NULL && strstr(cp, "Gallop") == NULL, "Pattern's options are the fixed codes 1A-4D, the same for every style");
-      check(strstr(cp, "\"key\":\"groove\",\"name\":\"Groove\",\"type\":\"string\"") != NULL, "Groove is a read-only text line beside it"); }
-    api->set_param(inst, "pattern", "2"); full_pattern(b, sizeof b); check(!strcmp(b, "1C Riff with Rests"), "Pattern by code index; Groove names it");
-    api->set_param(inst, "pattern", "1D"); full_pattern(b, sizeof b); check(!strcmp(b, "2A Ring Out"), "turning past a code the style lacks (1D) lands on its next pattern (2A)");
-    api->set_param(inst, "pattern", "1D"); full_pattern(b, sizeof b); check(!strcmp(b, "1C Riff with Rests"), "... and turning back from 2A lands on 1C");
-    api->set_param(inst, "pattern", "4C"); api->set_param(inst, "pattern", "4D"); full_pattern(b, sizeof b); check(!strcmp(b, "1A Riff with Rests"), "past its last (4C) it wraps to 1A");
+      const char *gk = strstr(cp, "\"key\":\"groove\",\"name\":\"Pattern\",\"type\":\"enum\",\"options\":[\"1A Riff with Rests\"");
+      check(gk != NULL, "Groove (named Pattern) lists the style's own patterns by full name");
+      check(gk && strstr(gk, "\"2D") == NULL && strstr(cp, "custom:hatchetpattern") != NULL, "... only those, and the pair declares its widget"); }
+    api->set_param(inst, "pattern", "2"); full_pattern(b, sizeof b); check(!strcmp(b, "1C Riff with Rests"), "Pattern by code index (one of the sixteen); Groove names it");
+    api->set_param(inst, "pattern", "1D"); full_pattern(b, sizeof b);
+    check(!strcmp(b, "---"), "a code the style lacks (1D) is kept and EMPTY: reads ---");
+    { char c[8]; api->get_param(inst, "pattern", c, sizeof c); check(!strcmp(c, "1D"), "... Pattern still reads 1D (the knob walks on past it)"); }
+    api->set_param(inst, "pattern", "15"); full_pattern(b, sizeof b); check(!strcmp(b, "---"), "15 = 4D, empty in Hard Rock: never wraps to 1A");
+    api->set_param(inst, "groove", "2A Ring Out"); full_pattern(b, sizeof b); check(!strcmp(b, "2A Ring Out"), "Groove chooses by full name");
+    api->set_param(inst, "groove", "0"); full_pattern(b, sizeof b); check(!strcmp(b, "1A Riff with Rests"), "... or by index into the style's list");
+    { char st[2048]; api->set_param(inst, "pattern", "1D"); api->get_param(inst, "state", st, sizeof st);
+      check(strstr(st, "\"pat\":\"1D\"") != NULL, "an empty code saves as its code");
+      api->set_param(inst, "pattern", "1A"); api->set_param(inst, "state", st); full_pattern(b, sizeof b);
+      check(!strcmp(b, "---"), "... and loads back empty"); }
+    fresh(); api->set_param(inst, "style", "Hard Rock"); api->set_param(inst, "pattern", "1D"); chord_on({52, 56, 59, 64}); run(4.0);
+    { bool any = false; for (auto &e : evs) if ((e.s & 0xF0) == 0x90 && e.b > 0) any = true; check(!any, "an empty code plays nothing"); }
+    fresh(); api->set_param(inst, "style", "Hard Rock"); api->set_param(inst, "is_loading", "x");
+    { char l[4]; run(2.0); api->get_param(inst, "is_loading", l, sizeof l); check(!strcmp(l, "0"), "is_loading is served, 0 at rest");
+      api->set_param(inst, "style", "Punk"); api->get_param(inst, "is_loading", l, sizeof l); check(!strcmp(l, "1"), "a Style change raises it (the hosts re-read Groove's list)"); }
+    fresh(); api->set_param(inst, "style", "Hard Rock");
     api->set_param(inst, "pattern", "3A Shuffle"); api->get_param(inst, "swing", b, sizeof b);
     check(atoi(b) == 66 && val((player_t *)inst, "swing_on") == 1, "a pattern brings its swing (3A Shuffle: a shuffle)");
     fresh(); api->set_param(inst, "style", "Shred-lite"); full_pattern(b, sizeof b); check(!strcmp(b, "1A Downstrums"), "a style with no patterns of its own plays Natural's");

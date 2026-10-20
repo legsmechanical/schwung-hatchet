@@ -27,8 +27,10 @@ show what it is playing, and turning one there makes it yours. Mode Off hands th
 
 **Patterns** — 248, in a library per style (`tools/patterns.py` writes `src/dsp/patterns.h`).
 Each style has 3–4 grooves, numbered, and variations of each, lettered: **A** the main figure,
-**B** busier, **C** sparser, **D** a break. Pattern shows code and name ("1A Gallop", "1B
-Gallop", "2A Chug & Accents") and lists only the current style's; choosing a style picks its 1A.
+**B** busier, **C** sparser, **D** a break. Pattern is the fixed codes 1A–4D, the same in every
+style, so an automated value always means one code; a code the style lacks plays nothing and
+reads `---`. The knob beside it lists the style's own patterns by name ("1A Gallop", "2A Chug &
+Accents"), and the two draw as one cell. Choosing a style picks its 1A.
 Literal, Shred-lite and Custom play Natural's (Downstrums, Down-Up 8ths, Bass-Strum). Saved sets
 keep style and pattern by name, so adding patterns never changes what one plays.
 

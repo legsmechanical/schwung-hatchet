@@ -26,6 +26,7 @@ rm -rf "dist/$ID"; mkdir -p build "dist/$ID"
 ${CROSS_PREFIX}g++ -g -O2 -mcpu=cortex-a72 -shared -fPIC -std=c++14 -D_GNU_SOURCE src/dsp/player.cpp -o build/dsp.so -Isrc/dsp -lm -ldl
 cat src/module.json > "dist/$ID/module.json"
 cat src/help.json > "dist/$ID/help.json"
+cat src/canvas.js > "dist/$ID/canvas.js"   # the Pattern + Groove widget
 cat build/dsp.so > "dist/$ID/dsp.so"; chmod +x "dist/$ID/dsp.so"
 (cd dist && tar -czf "$ID-module.tar.gz" "$ID/")
 ls -la "dist/$ID"

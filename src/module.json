@@ -11,6 +11,7 @@
   "capabilities": {
     "chainable": true,
     "component_type": "midi_fx",
+    "canvas_script": "canvas.js",
     "ui_hierarchy": {
       "modes": null,
       "levels": {
@@ -93,12 +94,35 @@
                 "4C",
                 "4D"
               ],
-              "default": 0
+              "default": 0,
+              "short_name": "Pattrn",
+              "viz": {
+                "group": "pattern",
+                "role": "code",
+                "kind": "custom:hatchetpattern"
+              }
             },
             {
               "key": "groove",
-              "name": "Groove",
-              "type": "string"
+              "name": "Pattern",
+              "type": "enum",
+              "options": [
+                "1A Downstrums",
+                "1B Downstrums",
+                "1C Downstrums",
+                "2A Down-Up 8ths",
+                "2B Down-Up 8ths",
+                "2C Down-Up 8ths",
+                "3A Bass-Strum",
+                "3B Bass-Strum",
+                "3C Bass-Strum"
+              ],
+              "default": 0,
+              "short_name": " ",
+              "viz": {
+                "group": "pattern",
+                "role": "name"
+              }
             },
             {
               "key": "intensity",

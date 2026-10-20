@@ -178,12 +178,14 @@ typedef struct { const char *name; const char *steps; const char *style; int swi
 #include "patterns.h"
 #define N_PATTERNS ((int)(sizeof(kPatterns) / sizeof(kPatterns[0])))
 /* The Pattern knob is a FIXED list of codes, 1A..4D — the same for every
- * style — and Groove beside it reads the name ("Gallop"). A list whose
- * options changed with Style was right in principle, but the hosts read a
- * module's option lists once, when its editor opens, and the stock host only
- * refreshes them for tempo-rate settings: Pattern kept the last style's names.
- * The library (272 patterns) is also past the host's 128 options per enum.
- * Codes need no refreshing; Groove is a text value read live. */
+ * style — so a value means the same code in every style: automation stores
+ * an option INDEX, and dAVEBOx reads a module's option list once, at load. A
+ * code the style lacks is EMPTY: it rests and reads "---" (play_g). The knob
+ * beside it (key "groove") lists the style's OWN patterns by full name ("1A
+ * Gallop"), a second way to choose; that list changes with Style, and the
+ * hosts re-read option lists on an is_loading 1 -> 0 edge, so a Style change
+ * raises one (set_value). The library (272 patterns) is past the host's 128
+ * options per enum, hence a style's list, never the whole library. */
 #define N_CODES 16
 static const char *kCodes[N_CODES] = {"1A", "1B", "1C", "1D", "2A", "2B", "2C", "2D",
                                       "3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"};
@@ -213,6 +215,13 @@ static int find_code(int style, int code) {
             return i;
     return -1;
 }
+/* The pattern a code plays in a style, or -1: an EMPTY code, which plays
+ * nothing and says so, rather than quietly playing a neighbour. */
+static int play_g(int style, int code) {
+    if (code < 0 || code > N_CODES - 1) return -1;
+    return find_code(style, code);
+}
+#define EMPTY_NAME "---"
 /* A code's place in kCodes from a pattern name ("2B Reverse Gallop" -> 5), or -1. */
 static int code_of(const char *name) {
     for (int c = 0; c < N_CODES; c++) {
@@ -404,6 +413,7 @@ typedef struct {
     int      mode_was;                        /* mode at the last tick, -1 before the first */
     int      channel;
     uint64_t now;                             /* frames since create                 */
+    uint64_t relist_until;                    /* is_loading reads 1 until then (Style changed) */
     int      ref[128];                        /* note-ons sent per note and not yet released */
     /* Pattern */
     int      held[MAX_NOTES], nheld;          /* keys down now, ascending           */
@@ -476,17 +486,11 @@ static void apply_style(player_t *p, int style) {
 static void set_value(player_t *p, int i, int v) {
     const param_def_t *d = &PARAMS[i];
     if (!strcmp(d->key, "pattern")) {
-        /* A code the style does not have (2D where groove 2 has A-C, or a 4th
-         * groove) is stepped past, in the direction the knob was going, so
-         * turning it walks the style's own patterns and wraps. */
-        int style = val(p, "style"), cur = p->value[i];
+        /* Any of the sixteen is kept as set, even one the style lacks (2D
+         * where groove 2 has A-C, or a 4th groove): that one is empty and
+         * rests (play_g). It used to be stepped past and wrapped to 1A. */
         if (v < 0) v = 0;
         if (v > N_CODES - 1) v = N_CODES - 1;
-        if (find_code(style, v) < 0) {
-            int dir = v >= cur ? 1 : -1, c = v;
-            for (int k = 0; k < N_CODES && find_code(style, c) < 0; k++) c = (c + dir + N_CODES) % N_CODES;
-            v = c;
-        }
     }
     if (v < d->min) v = d->min;
     if (v > d->max) v = d->max;
@@ -494,15 +498,20 @@ static void set_value(player_t *p, int i, int v) {
     int f = feel_index(d->key);
     if (f >= 0) p->feel_dirty |= 1u << f;
     if (!strcmp(d->key, "style")) {
-        /* a style brings its settings, its feel, and its first pattern */
+        /* a style brings its settings, its feel, and its first pattern. Its
+         * Groove list is its own, so report "loading" briefly: the hosts
+         * re-read option lists on the 1 -> 0 edge (polled every 8 UI ticks). */
+        p->relist_until = p->now + 18000;
         apply_style(p, v);
         set_value(p, pidx("pattern"), 0);
     }
     if (!strcmp(d->key, "pattern")) {
         /* a pattern brings its swing (still editable) */
-        const pattern_t *pt = &kPatterns[find_code(val(p, "style"), v)];
-        p->value[pidx("swing")] = abs(pt->swing);
-        p->value[pidx("swing_on")] = pt->swing < 0 ? 1 : 0;
+        int g = play_g(val(p, "style"), v);
+        if (g >= 0) {
+            p->value[pidx("swing")] = abs(kPatterns[g].swing);
+            p->value[pidx("swing_on")] = kPatterns[g].swing < 0 ? 1 : 0;
+        }
     }
 }
 
@@ -856,7 +865,7 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
         /* With the transport running the pattern stays on the bar and picks up
          * at the next 16th; without it, it starts from its top on the press. */
         p->playing = 1;
-        p->play_g = find_code(val(p, "style"), val(p, "pattern"));   /* a new start takes the new pattern at once */
+        p->play_g = play_g(val(p, "style"), val(p, "pattern"));   /* a new start takes the new pattern at once */
         if (transport) p->next_step = (int64_t)ceil(bp * 4.0 - 1e-9);
         else { p->free_beat = 0.0; p->next_step = 0; }
     }
@@ -869,7 +878,13 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
     while (step_time(p, p->next_step) <= now + 1e-9 && guard++ < 4) {
         /* A Style or Pattern change made while playing waits for the bar line,
          * as a clip launch does: switching mid-bar sounded like a mistake. */
-        if ((p->next_step & 15) == 0 || p->play_g < 0) p->play_g = find_code(val(p, "style"), val(p, "pattern"));
+        if ((p->next_step & 15) == 0) p->play_g = play_g(val(p, "style"), val(p, "pattern"));
+        if (p->play_g < 0) {
+            /* An empty code: a bar of rest. Lets go of what was ringing. */
+            release_all(p, o);                        /* sends nothing if nothing rings */
+            p->next_step++;
+            continue;
+        }
         const char *steps = kPatterns[p->play_g].steps;
         int len = (int)strlen(steps);
         char t = steps[p->next_step % len];
@@ -991,9 +1006,20 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
 }
 
 /* ---- parameters / hierarchy ---- */
+/* One label for the pair, and one picture (canvas.js, custom:hatchetpattern):
+ * Pattern's cell says PATTRN (PATTERN does not fit a cell), the next says
+ * nothing -- " " is a declared short_name that draws blank, "" falls back. */
+static const char *kPatternViz = "\"short_name\":\"Pattrn\",\"viz\":{\"group\":\"pattern\",\"role\":\"code\",\"kind\":\"custom:hatchetpattern\"}";
+static const char *kGrooveViz  = "\"short_name\":\" \",\"viz\":{\"group\":\"pattern\",\"role\":\"name\"}";
 static int param_json(const player_t *p, char *buf, int len, int i) {
     const param_def_t *d = &PARAMS[i];
     (void)p;
+    if (!strcmp(d->key, "pattern")) {
+        int n = snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", d->key, d->name);
+        for (int c = 0; c < N_CODES && n < len; c++) n += snprintf(buf + n, len - n, "%s\"%s\"", c ? "," : "", kCodes[c]);
+        if (n < len) n += snprintf(buf + n, len - n, "],\"default\":0,%s}", kPatternViz);
+        return n;
+    }
     if (d->kind == K_ENUM) {
         const char *const *opts; int no = enum_opts(d->key, &opts);
         int n = snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", d->key, d->name);
@@ -1004,16 +1030,25 @@ static int param_json(const player_t *p, char *buf, int len, int i) {
     return snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"int\",\"min\":%d,\"max\":%d,\"default\":%d,\"step\":1%s%s%s}",
                     d->key, d->name, d->min, d->max, d->def, d->unit ? ",\"unit\":\"" : "", d->unit ? d->unit : "", d->unit ? "\"" : "");
 }
-/* Groove: read-only text, the current pattern's name — not a parameter (it
+/* Groove (named Pattern on screen): the style's own patterns by full name, a
+ * second way to choose what Pattern chooses. Not a parameter of its own (it
  * is not saved; Style and Pattern are). */
-static const char *kGrooveJson = "{\"key\":\"groove\",\"name\":\"Groove\",\"type\":\"string\"}";
+static int groove_json(const player_t *p, char *buf, int len) {
+    int n = snprintf(buf, len, "{\"key\":\"groove\",\"name\":\"Pattern\",\"type\":\"enum\",\"options\":[");
+    for (int c = 0, k = 0; c < N_CODES && n < len; c++) {
+        int g = find_code(val(p, "style"), c);
+        if (g >= 0) n += snprintf(buf + n, len - n, "%s\"%s\"", k++ ? "," : "", kPatterns[g].name);
+    }
+    if (n < len) n += snprintf(buf + n, len - n, "],\"default\":0,%s}", kGrooveViz);
+    return n;
+}
 
 static int build_params_json(const player_t *p, char *buf, int len) {
     int n = snprintf(buf, len, "[");
     for (int i = 0; i < N_PARAMS && n < len - 1024; i++) {
         if (i) n += snprintf(buf + n, len - n, ",");
         n += param_json(p, buf + n, len - n, i);
-        if (!strcmp(PARAMS[i].key, "pattern")) n += snprintf(buf + n, len - n, ",%s", kGrooveJson);
+        if (!strcmp(PARAMS[i].key, "pattern")) { n += snprintf(buf + n, len - n, ","); n += groove_json(p, buf + n, len - n); }
     }
     n += snprintf(buf + n, len - n, "]");
     return n;
@@ -1042,7 +1077,7 @@ static int build_hierarchy(const player_t *p, char *buf, int len) {
         int k = 0;
         for (; kPages[g].keys[k]; k++) {
             if (k) n += snprintf(buf + n, len - n, ",");
-            if (!strcmp(kPages[g].keys[k], "groove")) n += snprintf(buf + n, len - n, "%s", kGrooveJson);
+            if (!strcmp(kPages[g].keys[k], "groove")) n += groove_json(p, buf + n, len - n);
             else n += param_json(p, buf + n, len - n, pidx(kPages[g].keys[k]));
         }
         if (g == 0) {
@@ -1065,7 +1100,9 @@ static int choose_pattern(player_t *p, int style, const char *name) {
     if (c < 0 && strlen(name) == 2) for (int k = 0; k < N_CODES; k++) if (!strcmp(name, kCodes[k])) c = k;   /* a bare code */
     if (c < 0) return 0;
     int g = find_code(style, c);
-    if (g < 0 || (strlen(name) > 2 && strcmp(name, kPatterns[g].name))) return 0;
+    /* A bare code may be an empty one (a saved set can hold it); a full name
+     * must be one of this style's. */
+    if (strlen(name) > 2 && (g < 0 || strcmp(name, kPatterns[g].name))) return 0;
     if (val(p, "style") != style) set_value(p, pidx("style"), style);
     set_value(p, pidx("pattern"), c);
     return 1;
@@ -1167,16 +1204,31 @@ static void set_param(void *inst, const char *key, const char *v) {
         p->preset = k;
         return;
     }
+    if (!strcmp(key, "groove")) {
+        /* By full name, as its list offers it, or by index into that list
+         * (the style's own patterns). Past the end: the style's last. */
+        if (choose_pattern(p, val(p, "style"), v)) return;
+        char *end; long x = strtol(v, &end, 10);
+        if (end == v || *end || x < 0) return;
+        int last = -1;
+        for (int c = 0, k = 0; c < N_CODES; c++) {
+            if (find_code(val(p, "style"), c) < 0) continue;
+            last = c;
+            if (k++ == x) { set_value(p, pidx("pattern"), c); return; }
+        }
+        if (last >= 0) set_value(p, pidx("pattern"), last);
+        return;
+    }
     int i = pidx(key);
     if (i < 0) return;
     if (!strcmp(key, "pattern")) {
-        /* A bare code is the knob's own value (stepped past if the style
-         * lacks it); a name chooses a pattern; a number is an index. */
+        /* A bare code is the knob's own value (empty if the style lacks it);
+         * a name chooses a pattern; a number is one of the sixteen -- the
+         * same code in every style, which is what automation writes. */
         for (int c = 0; c < N_CODES; c++) if (!strcmp(v, kCodes[c])) { set_value(p, i, c); return; }
         if (!set_pattern_by_name(p, v)) set_value(p, i, atoi(v));
         return;
     }
-    if (!strcmp(key, "groove")) return;                 /* read-only */
     if (PARAMS[i].kind == K_ENUM) {
         const char *const *opts; int no = enum_opts(key, &opts);
         for (int k = 0; k < no; k++) if (!strcmp(v, opts[k])) { set_value(p, i, k); goto done; }
@@ -1192,8 +1244,9 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
     if (!strcmp(key, "ui_hierarchy")) return build_hierarchy(p, buf, len);
     if (!strcmp(key, "chain_params")) return build_params_json(p, buf, len);
     if (!strcmp(key, "state")) {
+        int g = play_g(val(p, "style"), val(p, "pattern"));
         int n = snprintf(buf, len, "{\"v\":4,\"sty\":\"%s\",\"pat\":\"%s\"", kStyles[val(p, "style")].name,
-                         kPatterns[find_code(val(p, "style"), val(p, "pattern"))].name);
+                         g >= 0 ? kPatterns[g].name : kCodes[val(p, "pattern")]);
         for (int i = 0; i < N_PARAMS; i++)
             if (strcmp(PARAMS[i].key, "style") && strcmp(PARAMS[i].key, "pattern"))
                 n += snprintf(buf + n, len - n, ",\"%s\":%d", PARAMS[i].key, p->value[i]);
@@ -1218,11 +1271,12 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
     if (!strcmp(key, "preset_count")) return snprintf(buf, len, "%d", N_PRESETS);
     if (!strcmp(key, "preset")) return snprintf(buf, len, "%d", p->preset < 0 ? 0 : p->preset);
     if (!strcmp(key, "preset_name")) return snprintf(buf, len, "%s", p->preset < 0 ? "-" : kPresets[p->preset].name);
-    /* Groove: the name of what Pattern is on (read-only) */
+    /* Groove: the full name of what Pattern is on, or "---" for an empty code */
     if (!strcmp(key, "groove")) {
-        const char *nm = kPatterns[find_code(val(p, "style"), val(p, "pattern"))].name;
-        return snprintf(buf, len, "%s", nm + strlen(kCodes[val(p, "pattern")]) + 1);
+        int g = play_g(val(p, "style"), val(p, "pattern"));
+        return snprintf(buf, len, "%s", g >= 0 ? kPatterns[g].name : EMPTY_NAME);
     }
+    if (!strcmp(key, "is_loading")) return snprintf(buf, len, "%d", p->now < p->relist_until ? 1 : 0);
     int i = pidx(key);
     if (i < 0) return -1;
     /* the pattern by its name: the UI shows what this returns as-is */

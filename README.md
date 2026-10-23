@@ -36,14 +36,21 @@ keep style and pattern by name, so adding patterns never changes what one plays.
 
 **Pages**
 - *Main:* Mode · Style · Pattern · Intensity (below 50
-  thins the weak hits, above 50 fills upstrokes) · Swing · Humanize · Latch
-- *Song:* Tempo From (Host / Manual) · Tempo · Key (Host / Off / C…B) · Scale · Swing On
+  thins the weak hits, above 50 fills upstrokes) · Swing · Style Sound · Latch
+- *Song:* Tempo From (Host / Manual) · Tempo · Key (Host / Off / C…B) · Scale (Host / Major…) ·
+  Swing On
 - *Hands:* Picking (Alternate / Down Only / Beat 8ths / Beat 16ths) · Low and High Voicing either
-  side of Voice Split · Lift Chords · Legato
+  side of Voice Split · Lift Chords · Legato · Humanize
+
+**Style Sound** (On by default): choosing a style also sets the guitar and Hatchet AMP the way
+that style's first preset does — the guitar at once, the amp with the next note you play. Off, a
+style changes only how the guitar is played. A style with no preset of its own (Literal,
+Shred-lite, Custom) sends nothing. A new PLAYER never retunes the guitar it is put in front of.
 - *Muting:* Mute Rule (Soft Muted / Low Muted) · Chug Depth · Accent Vel · Mute Below · Ghosts ·
   Ghost Vel · Stab Length · Stab On
 
-**Key and tempo from the host.** Key Host follows the set's key and scale: Move's in stock Schwung,
+**Key, scale and tempo from the host.** Key Host follows the set's key and Scale Host its scale,
+each on its own (a key by hand over the set's scale, or the reverse): Move's in stock Schwung,
 read through Schwung's `move_info.h` (`src/dsp/move_info.h`, MIT, Charles Vestal); dAVEBOx's once
 its host publishes it through the same record. Until then, or with a scale that has no seven
 notes (whole tone, diminished), harmonies use parallel intervals. Pentatonic and blues scales

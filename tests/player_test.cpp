@@ -365,6 +365,28 @@ int main() {
       bool stabs = hb.size() >= 3 && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05 && fabs(hb[1] - hb[0] - 1.0) < 0.05;
       check(stabs, "a Pattern change just after the bar line (its first 16th) plays in THIS bar, not a bar late"); }
     chord_off(E); run(0.5);
+    /* Change At: the same choices as dAVEBOx's Launch. 1/4: the next beat. */
+    { auto hits = [](size_t from) { std::vector<double> hb; for (size_t i = from; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && (hb.empty() || evs[i].beat - hb.back() > 0.05)) hb.push_back(evs[i].beat); return hb; };
+      auto on_beat = [](const std::vector<double> &hb) { for (double b : hb) if (fabs(b - floor(b + 0.5)) < 0.05) return true; return false; };
+      fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(2.3);
+      api->set_param(inst, "pattern", "2A");                   /* mid-beat (the beat's 2nd 16th is past) */
+      run(0.65);                                               /* to beat 2.95: the old pattern's eighths */
+      size_t mq = evs.size(); run(0.9);                        /* beat 3 .. 3.85: a quarter, not a half bar, later */
+      std::vector<double> hb = hits(mq);
+      check(!hb.empty() && !on_beat(hb) && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05, "Change At 1/4: a mid-beat change plays from the next BEAT (stabs from beat 3), not the next half bar or bar");
+      chord_off(E); run(0.5);
+      fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(2.05);
+      api->set_param(inst, "pattern", "2A");                   /* just after the beat-2 line */
+      mq = evs.size(); run(1.8);
+      hb = hits(mq);
+      check(!hb.empty() && !on_beat(hb), "... and one just after a beat line takes that beat");
+      chord_off(E); run(0.5);
+      char cq[16]; api->get_param(inst, "change_q", cq, sizeof cq); fresh(); char d[16]; api->get_param(inst, "change_q", d, sizeof d);
+      check(atoi(d) == 5 || !strcmp(d, "1-bar"), "Change At defaults to 1-bar (as before)");
+      char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj);
+      const char *song = strstr(hj, "\"song\":"), *hands = strstr(hj, "\"hands\":");
+      const char *sk = strstr(song, "\"swing_on\",\"change_q\"]");
+      check(sk && sk < hands, "Change At is on the Song page (knob 6)"); (void)cq; }
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Thrash"); run(0.1);
     check(last_cc(63) == (65 * 127 + 50) / 100, "a style sends its Vel Bite (Thrash: 65)");
 

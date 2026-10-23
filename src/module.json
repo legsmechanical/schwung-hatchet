@@ -265,6 +265,20 @@
                 "8ths"
               ],
               "default": 0
+            },
+            {
+              "key": "change_q",
+              "name": "Change At",
+              "type": "enum",
+              "options": [
+                "Now",
+                "1/16",
+                "1/8",
+                "1/4",
+                "1/2",
+                "1-bar"
+              ],
+              "default": 5
             }
           ],
           "knobs": [
@@ -272,7 +286,8 @@
             "bpm",
             "key",
             "scale",
-            "swing_on"
+            "swing_on",
+            "change_q"
           ]
         },
         "hands": {

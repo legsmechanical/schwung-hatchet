@@ -38,7 +38,8 @@ keep style and pattern by name, so adding patterns never changes what one plays.
 - *Main:* Mode · Style · Pattern · Intensity (below 50
   thins the weak hits, above 50 fills upstrokes) · Swing · Style Sound · Latch
 - *Song:* Tempo From (Host / Manual) · Tempo · Key (Host / Off / C…B) · Scale (Host / Major…) ·
-  Swing On
+  Swing On · Change At (Now / 1/16 / 1/8 / 1/4 / 1/2 / 1-bar: when a Style or Pattern change
+  made while playing takes effect — dAVEBOx's Launch choices; default 1-bar)
 - *Hands:* Picking (Alternate / Down Only / Beat 8ths / Beat 16ths) · Low and High Voicing either
   side of Voice Split · Lift Chords · Legato · Humanize
 

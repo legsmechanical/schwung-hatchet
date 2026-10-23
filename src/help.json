@@ -72,7 +72,10 @@
       "thins weak hits,",
       "above it adds",
       "upstrokes.",
-      "Swing, Humanize.",
+      "Swing. Style Sound:",
+      "a style also sets",
+      "guitar + amp (amp",
+      "on the next note).",
       "Latch: keeps playing",
       "after you let go."
      ]
@@ -82,10 +85,13 @@
      "lines": [
       "Tempo From: Host or",
       "Manual.",
-      "Key: Host follows",
-      "the set's key; or",
-      "pick one. Harmonies",
-      "use it."
+      "Key / Scale: Host",
+      "follows the set's;",
+      "or pick one. The",
+      "harmonies use them.",
+      "Change At: when a",
+      "Style/Pattern change",
+      "lands (Now..1-bar)."
      ]
     },
     {
@@ -97,7 +103,8 @@
       "Voicing: power",
       "chords, octaves,",
       "3rds, 6ths.",
-      "Lift Chords, Legato."
+      "Lift Chords, Legato,",
+      "Humanize."
      ]
     },
     {

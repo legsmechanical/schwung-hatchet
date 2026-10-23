@@ -238,7 +238,7 @@ int main() {
 
     /* ---- Shape: what you play, as the style plays it ---- */
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Punk"); run(0.1);
-    m0 = evs.size(); send(0x90, 40, 120); check(evs.size() == m0, "Shape: a note waits for the block (to hear the rest of its chord)");
+    m0 = evs.size(); send(0x90, 40, 120); check(ons_since(m0).empty(), "Shape: a note waits for the block (to hear the rest of its chord)");
     run(0.01); auto on1 = ons_since(m0);
     check(on1.size() == 3 && on1[0] == 40 && on1[1] == 47 && on1[2] == 52, "Punk: one low note is fretted as a power chord (root, 5th, octave)");
     check(last_cc(CC_NEXT_STROKE, m0) == 1 && last_cc(CC_NOTE_MUTE, m0) == 0, "Punk: a downstroke, and a hard hit is open");
@@ -356,6 +356,37 @@ int main() {
       bool stabs = hb.size() >= 2 && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05 && fabs(hb[1] - hb[0] - 1.0) < 0.05;
       check(stabs, "... and from the bar line it plays the new one (a stab on each beat's \"and\")"); }
     chord_off(E); run(0.5);
+    /* ... but a change that lands just AFTER the bar line (in its first 16th:
+     * automation written after this block's tick) is this bar's, not the next. */
+    fresh(); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(4.05);
+    api->set_param(inst, "pattern", "2A");
+    mq = evs.size(); run(3.8);                                /* the rest of bar 2 */
+    { std::vector<double> hb; for (size_t i = mq; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && (hb.empty() || evs[i].beat - hb.back() > 0.05)) hb.push_back(evs[i].beat);
+      bool stabs = hb.size() >= 3 && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05 && fabs(hb[1] - hb[0] - 1.0) < 0.05;
+      check(stabs, "a Pattern change just after the bar line (its first 16th) plays in THIS bar, not a bar late"); }
+    chord_off(E); run(0.5);
+    /* Change At: the same choices as dAVEBOx's Launch. 1/4: the next beat. */
+    { auto hits = [](size_t from) { std::vector<double> hb; for (size_t i = from; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && (hb.empty() || evs[i].beat - hb.back() > 0.05)) hb.push_back(evs[i].beat); return hb; };
+      auto on_beat = [](const std::vector<double> &hb) { for (double b : hb) if (fabs(b - floor(b + 0.5)) < 0.05) return true; return false; };
+      fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(2.3);
+      api->set_param(inst, "pattern", "2A");                   /* mid-beat (the beat's 2nd 16th is past) */
+      run(0.65);                                               /* to beat 2.95: the old pattern's eighths */
+      size_t mq = evs.size(); run(0.9);                        /* beat 3 .. 3.85: a quarter, not a half bar, later */
+      std::vector<double> hb = hits(mq);
+      check(!hb.empty() && !on_beat(hb) && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05, "Change At 1/4: a mid-beat change plays from the next BEAT (stabs from beat 3), not the next half bar or bar");
+      chord_off(E); run(0.5);
+      fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(2.05);
+      api->set_param(inst, "pattern", "2A");                   /* just after the beat-2 line */
+      mq = evs.size(); run(1.8);
+      hb = hits(mq);
+      check(!hb.empty() && !on_beat(hb), "... and one just after a beat line takes that beat");
+      chord_off(E); run(0.5);
+      char cq[16]; api->get_param(inst, "change_q", cq, sizeof cq); fresh(); char d[16]; api->get_param(inst, "change_q", d, sizeof d);
+      check(atoi(d) == 5 || !strcmp(d, "1-bar"), "Change At defaults to 1-bar (as before)");
+      char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj);
+      const char *song = strstr(hj, "\"song\":"), *hands = strstr(hj, "\"hands\":");
+      const char *sk = strstr(song, "\"swing_on\",\"change_q\"]");
+      check(sk && sk < hands, "Change At is on the Song page (knob 6)"); (void)cq; }
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Thrash"); run(0.1);
     check(last_cc(63) == (65 * 127 + 50) / 100, "a style sends its Vel Bite (Thrash: 65)");
 
@@ -370,7 +401,58 @@ int main() {
     api->get_param(inst, "key_now", kn, sizeof kn); check(!strcmp(kn, "Off"), "whole tone has no seven-note scale: parallel intervals");
     api->set_param(inst, "key", "D"); api->set_param(inst, "scale", "Dorian"); api->get_param(inst, "key_now", kn, sizeof kn);
     check(!strcmp(kn, "D Dorian"), "Key set by hand overrides the host");
+    /* Scale has its own Host: each half follows the host or is fixed. */
+    strcpy(g_info_scale, "Minor"); g_info_root = 4;
+    api->set_param(inst, "scale", "Host"); api->get_param(inst, "key_now", kn, sizeof kn);
+    check(!strcmp(kn, "D Minor"), "Key D by hand, Scale Host: the set's scale (minor) on D");
+    api->set_param(inst, "key", "Host"); api->set_param(inst, "scale", "Dorian"); api->get_param(inst, "key_now", kn, sizeof kn);
+    check(!strcmp(kn, "E Dorian"), "Key Host, Scale Dorian by hand: the set's root (E), dorian");
     g_info_ok = 0;
+    fresh(); api->set_param(inst, "key", "G"); api->get_param(inst, "key_now", kn, sizeof kn);
+    check(!strcmp(kn, "G Major"), "Key by hand, Scale Host, no host scale: major (the old default)");
+    { char sc[32]; api->get_param(inst, "scale", sc, sizeof sc); check(!strcmp(sc, "Host") || atoi(sc) == 0, "Scale is Host by default"); }
+
+    /* Saved before Scale had Host (state v4): the same sound after loading. */
+    fresh(); api->set_param(inst, "state", "{\"v\":4,\"sty\":\"Punk\",\"pat\":\"1A 8th Downstrokes\",\"key\":0,\"scale\":3}");
+    check(val((player_t *)inst, "scale") == 0, "v4, Key Host: the scale it followed was the set's, so Scale Host");
+    fresh(); api->set_param(inst, "state", "{\"v\":4,\"sty\":\"Punk\",\"pat\":\"1A 8th Downstrokes\",\"key\":9,\"scale\":1}");
+    api->get_param(inst, "key_now", kn, sizeof kn);
+    check(!strcmp(kn, "G Minor"), "v4, Key G + Scale Minor (index 1): still G minor");
+    { char st5[4096]; api->get_param(inst, "state", st5, sizeof st5);
+      check(strstr(st5, "\"v\":5") && strstr(st5, "\"scale\":2"), "saved as v5, Minor at its new place (2)");
+      fresh(); api->set_param(inst, "state", st5); api->get_param(inst, "key_now", kn, sizeof kn);
+      check(!strcmp(kn, "G Minor"), "... and a v5 state is not migrated twice"); }
+
+    /* ---- Style Sound: a style sends its first preset's guitar and amp ---- */
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Thrash"); run(0.05);
+    { int j = -1; for (int k = 0; k < N_PRESETS && j < 0; k++) if (strstr(kPresets[k].state, "\"sty\":\"Thrash\"")) j = k;
+      const char *ps = kPresets[j].state; const char *q = strstr(ps, "\"g_pickup\":"); int pk = atoi(q + strlen("\"g_pickup\":"));
+      check(last_cc(20) == pk, "Style Sound on (default): Thrash sends its first preset's guitar from tick (Pickup)");
+      check(last_cc(85) < 0 && ((player_t *)inst)->amp_pending, "... and its amp waits for the next note");
+      q = strstr(ps, "\"a_gain\":"); int gain = atoi(q + strlen("\"a_gain\":"));
+      m0 = evs.size(); send(0x90, 40, 100); run(0.02);
+      check(last_cc(86, m0) == (gain * 127 * 2 + 100) / 200, "... which carries it (that preset's Gain)");
+      send(0x80, 40, 0); run(0.05); }
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style_snd", "Off");
+    api->set_param(inst, "style", "Thrash"); run(0.05);
+    m0 = evs.size(); send(0x90, 40, 100); run(0.02);
+    check(last_cc(20) < 0 && last_cc(86) < 0 && !((player_t *)inst)->amp_pending, "Style Sound Off: a style sends no guitar and no amp");
+    send(0x80, 40, 0); run(0.05);
+    fresh(); run(0.05);
+    check(last_cc(20) < 0 && !((player_t *)inst)->amp_pending, "a NEW PLAYER does not retune the guitar or amp it is put in front of");
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Literal"); run(0.05);
+    check(last_cc(20) < 0 && !((player_t *)inst)->amp_pending, "a style with no preset of its own (Literal) sends nothing");
+    fresh(); api->set_param(inst, "preset", "Thrash Machine");
+    { int j = -1; for (int k = 0; k < N_PRESETS; k++) if (!strcmp(kPresets[k].name, "Thrash Machine")) j = k;
+      const char *q = strstr(kPresets[j].state, "\"a_gain\":");
+      check(((player_t *)inst)->amp[1] == atoi(q + strlen("\"a_gain\":")), "a PRESET still sets its own amp (not its style's first preset's)"); }
+    { char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj);
+      const char *root = strstr(hj, "\"root\":"), *hands = strstr(hj, "\"hands\":"), *mute = strstr(hj, "\"mute\":");
+      const char *rk = strstr(root, "\"knobs\":"), *hk = strstr(hands, "\"knobs\":");
+      check(rk && rk < hands && strstr(rk, "\"style_snd\",\"latch\"") && strstr(rk, "\"style_snd\",\"latch\"") < hands,
+            "Style Sound is on the main page, where Humanize was (knob 7)");
+      check(hk && hk < mute && strstr(hk, "\"legato\",\"humanize\"]") && strstr(hk, "\"legato\",\"humanize\"]") < mute,
+            "Humanize moved to Hands (knob 7)"); }
 
     fresh(false); g_host_bpm = 90.0f; api->get_param(inst, "tempo_now", kn, sizeof kn);
     check(atof(kn) == 90.0, "Tempo Host: the host's tempo");

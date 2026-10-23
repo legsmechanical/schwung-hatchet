@@ -145,14 +145,14 @@
               "unit": "%"
             },
             {
-              "key": "humanize",
-              "name": "Humanize",
-              "type": "int",
-              "min": 0,
-              "max": 100,
-              "default": 30,
-              "step": 1,
-              "unit": "%"
+              "key": "style_snd",
+              "name": "Style Sound",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 1
             },
             {
               "key": "latch",
@@ -184,7 +184,7 @@
             "groove",
             "intensity",
             "swing",
-            "humanize",
+            "style_snd",
             "latch"
           ]
         },
@@ -238,6 +238,7 @@
               "name": "Scale",
               "type": "enum",
               "options": [
+                "Host",
                 "Major",
                 "Minor",
                 "Dorian",
@@ -264,6 +265,20 @@
                 "8ths"
               ],
               "default": 0
+            },
+            {
+              "key": "change_q",
+              "name": "Change At",
+              "type": "enum",
+              "options": [
+                "Now",
+                "1/16",
+                "1/8",
+                "1/4",
+                "1/2",
+                "1-bar"
+              ],
+              "default": 5
             }
           ],
           "knobs": [
@@ -271,7 +286,8 @@
             "bpm",
             "key",
             "scale",
-            "swing_on"
+            "swing_on",
+            "change_q"
           ]
         },
         "hands": {
@@ -345,6 +361,16 @@
                 "On"
               ],
               "default": 1
+            },
+            {
+              "key": "humanize",
+              "name": "Humanize",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 30,
+              "step": 1,
+              "unit": "%"
             }
           ],
           "knobs": [
@@ -353,7 +379,8 @@
             "voicing_hi",
             "voice_split",
             "lift",
-            "legato"
+            "legato",
+            "humanize"
           ]
         },
         "mute": {

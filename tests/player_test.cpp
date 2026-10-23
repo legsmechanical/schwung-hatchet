@@ -356,6 +356,15 @@ int main() {
       bool stabs = hb.size() >= 2 && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05 && fabs(hb[1] - hb[0] - 1.0) < 0.05;
       check(stabs, "... and from the bar line it plays the new one (a stab on each beat's \"and\")"); }
     chord_off(E); run(0.5);
+    /* ... but a change that lands just AFTER the bar line (in its first 16th:
+     * automation written after this block's tick) is this bar's, not the next. */
+    fresh(); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(4.05);
+    api->set_param(inst, "pattern", "2A");
+    mq = evs.size(); run(3.8);                                /* the rest of bar 2 */
+    { std::vector<double> hb; for (size_t i = mq; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && (hb.empty() || evs[i].beat - hb.back() > 0.05)) hb.push_back(evs[i].beat);
+      bool stabs = hb.size() >= 3 && fabs(fmod(hb[0], 1.0) - 0.5) < 0.05 && fabs(hb[1] - hb[0] - 1.0) < 0.05;
+      check(stabs, "a Pattern change just after the bar line (its first 16th) plays in THIS bar, not a bar late"); }
+    chord_off(E); run(0.5);
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Thrash"); run(0.1);
     check(last_cc(63) == (65 * 127 + 50) / 100, "a style sends its Vel Bite (Thrash: 65)");
 

@@ -92,7 +92,7 @@ with SchwungBus() as bus:
         # visible as polyphony going 3, 0, 3, 0 — a pattern that lets chords ring
         # into the next hit never shows 0.
         put(bus, "midi_fx1:mode", "Pattern"); put(bus, "midi_fx1:pattern", "Wire Choke"); bus.wait_frame(10)
-        check(rd(bus, "midi_fx1:pattern") == "2A" and rd(bus, "midi_fx1:groove") == "Choked 8ths", "an old pattern name chooses its style's pattern (2A, Groove Choked 8ths)")
+        check(rd(bus, "midi_fx1:pattern") == "2A" and rd(bus, "midi_fx1:groove") == "2A Choked 8ths", "an old pattern name chooses its style's pattern (2A, Groove 2A Choked 8ths)")
         check(rd(bus, "midi_fx1:style") == "5", "... and its style, Angular, in the player")
         for n in (52, 56, 59): note(bus, n, True)
         seen = set()
@@ -130,6 +130,19 @@ with SchwungBus() as bus:
         check(rd(bus, "midi_fx1:preset_name") == "Thrash Machine" and rd(bus, "synth:pickup") == "5", "a preset loads: PLAYER on it, Hatchet's pickup set (HB Bridge)")
         note(bus, 40, True, 110); bus.wait_frame(20); note(bus, 40, False); bus.wait_frame(20)
         check(rd(bus, "fx1:voice") == "Heavy" and rd(bus, "fx1:gain") == "60", "... and the first note takes its amp to Hatchet AMP (voice %s, gain %s)" % (rd(bus, "fx1:voice"), rd(bus, "fx1:gain")))
+
+        # ---- Style Sound: a style sets guitar + amp like its first preset (Goth Drive) ----
+        # Guitar from PLAYER's tick (reaches the synth at once); amp with the next
+        # note through process_midi (on stock, tick output never reaches audio FX).
+        put(bus, "midi_fx1:style_snd", "On"); put(bus, "midi_fx1:style", "Goth"); bus.wait_frame(20)
+        check(rd(bus, "synth:pickup") == "3", "Style Sound: Goth sets Hatchet's pickup at once (%s, was 5)" % rd(bus, "synth:pickup"))
+        check(rd(bus, "fx1:voice") == "Heavy", "... and holds the amp until a note (voice %s)" % rd(bus, "fx1:voice"))
+        note(bus, 40, True, 110); bus.wait_frame(20); note(bus, 40, False); bus.wait_frame(20)
+        check(rd(bus, "fx1:voice") == "Chime" and rd(bus, "fx1:gain") == "40" and rd(bus, "fx1:room") == "40",
+              "... then the note takes Goth's amp to Hatchet AMP (voice %s, gain %s, room %s)" % (rd(bus, "fx1:voice"), rd(bus, "fx1:gain"), rd(bus, "fx1:room")))
+        put(bus, "midi_fx1:style_snd", "Off"); put(bus, "midi_fx1:style", "Doom"); bus.wait_frame(20)
+        note(bus, 40, True, 110); bus.wait_frame(20); note(bus, 40, False); bus.wait_frame(20)
+        check(rd(bus, "synth:pickup") == "3" and rd(bus, "fx1:voice") == "Chime", "Style Sound Off: Doom changes neither guitar nor amp (pickup %s, voice %s)" % (rd(bus, "synth:pickup"), rd(bus, "fx1:voice")))
     finally:
         put(bus, "fx1:module", "")
         put(bus, "midi_fx1:module", "")

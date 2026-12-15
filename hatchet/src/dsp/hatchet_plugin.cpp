@@ -242,7 +242,7 @@ static const param_def_t PARAMS[] = {
     {"mute_dep", "Mute Depth",  NULL,                K_HOST,     0, 100,  48, "%"},
     {"dead",     "Dead Notes",  NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"choke",    "Choke",       NULL,                K_HOST,     0, 250,   0, "ms"},
-    {"legato",   "Auto Legato", NULL,                K_TOGGLE,   0,   1,   1, NULL},
+    {"legato",   "Auto Legato", NULL,                K_TOGGLE,   0,   1,   0, NULL},
     {"handpos",  "Hand Pos",    NULL,                K_TOGGLE,   0,   1,   1, NULL},
     {"position", "Position",    NULL,                K_ENUM,     0,   1,   0, NULL},
     {"vib",      "Vibrato",     NULL,                K_HOST,     0, 100,   0, "%"},

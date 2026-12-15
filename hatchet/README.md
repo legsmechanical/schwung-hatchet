@@ -14,8 +14,8 @@ plugged straight into the desk.
 - Six voices, one per string, tuned E A D G B e. A note goes to a string that can play it, as a
   hand would.
 - Notes held together are strummed: down, low string first.
-- A note pressed while the last one is held is a hammer-on or a slide on its string; letting go
-  is a pull-off.
+- With **Auto Legato** on (Left Hand page; Singing Lead turns it on), a note pressed while the
+  last one is held is a hammer-on or a slide on its string, and letting go is a pull-off.
 - The pitch wheel bends the string you picked last (or all of them: **Bend** on the MIDI page).
 
 **Pages**

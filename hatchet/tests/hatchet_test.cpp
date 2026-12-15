@@ -81,7 +81,7 @@ int main() {
       render_ms(10); bool same = true; for (int s = 1; s < 6; s++) if (h->s[s].onset != h->s[0].onset) same = false;
       check(same, "Strum off: a chord sounds all at once"); }
     { /* a single line played legato is fretted, not picked */
-      fresh(); hatchet_t *h = (hatchet_t *)inst; render_ms(20);
+      fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "legato", "1"); render_ms(20);
       midi(0x90, 69, 100); render_ms(150); int s = -1; for (int i = 0; i < 6; i++) if (h->s[i].note == 69) s = i;
       uint64_t first = h->s[s].onset;
       midi(0x90, 72, 100); render_ms(150);
@@ -289,7 +289,7 @@ int main() {
       bool all = true; for (int s = 0; s < 6; s++) if (*h->s[s].z_pitchwheel < 0.4f) all = false;
       check(all, "Bend: All Strings bends every string, keyboard-style");
       midi(0xE0, 0, 0x40); }
-    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "loose", "0"); render_ms(20);
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; api->set_param(inst, "loose", "0"); api->set_param(inst, "legato", "1"); render_ms(20);
       midi(0x90, 69, 110); render_ms(300); size_t m0 = pcm.size(); midi(0x90, 76, 100); render_ms(200);
       int s = -1; for (int i = 0; i < 6; i++) if (h->s[i].note == 76) s = i;
       check(s >= 0 && *h->s[s].z_glide_ms > 10.0f, "a legato jump of seven frets is a slide, at an even pace per fret");

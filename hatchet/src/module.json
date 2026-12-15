@@ -242,7 +242,7 @@
           "Off",
           "On"
         ],
-        "default": "On"
+        "default": "Off"
       },
       {
         "key": "handpos",

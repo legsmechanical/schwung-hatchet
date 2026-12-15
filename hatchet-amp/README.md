@@ -23,15 +23,37 @@ in the list.
 | Metal | a boosted modern high-gain amp | NWOBHM to speed metal |
 | Heavy | a chug machine | palm-muted chugs, modern metal |
 
-- **Gain** is drive, not volume. The voices are matched in loudness, so changing voice changes
-  the character, not the level.
-- **Bass / Mid / Treble** are the voice's own tone stack, and interact like a real one.
-  **Presence** is the power amp's top end.
-- **Cab**: Matched is the voice's own cabinet. **None** leaves it off, for an impulse response
-  or NAM after the amp.
-- **Width**: 0 is mono, like one miked cabinet; turning it up spreads the amp across the stereo
-  field while the lows stay centered.
-- **Room**: the space the cabinet is played in. 0 is dry; the lows always stay dry.
+Every knob is described under **Parameters** below.
+
+## How it fits the suite
+
+```
+your notes ─► Hatchet PLAYER ──notes + how to play them──► Hatchet ──audio──► Hatchet AMP
+                   │                                                              ▲
+                   └──────────── amp settings, with the next note ────────────────┘
+```
+
+- **Hatchet AMP is the amp and cabinet.** It works on any guitar; Hatchet is what it was voiced
+  for.
+- **Hatchet PLAYER can set it.** PLAYER's presets, and its styles with Style Sound on, carry a
+  voice, EQ, cabinet and width for the amp.
+- **Why it changes on the next note.** Schwung passes a MIDI effect's output to the audio effect
+  only alongside notes, so PLAYER sends the amp's settings with the next note it plays. Load a
+  preset, play, and the amp follows.
+- Its own knobs are always yours: PLAYER sends the settings once, so a knob you turn stays put.
+
+## Parameters
+
+| Setting | What it does |
+|---|---|
+| **Voice** | Clean (a Twin), Chime (an AC30), Crunch (a JCM800), Lead (a Soldano), Metal (boosted high gain), Heavy (a chug machine). Matched in loudness, so changing voice changes the character, not the level |
+| **Gain** | Drive, not volume: each voice turns its output down as the preamp is turned up |
+| **Bass**, **Mid**, **Treble** | The voice's own tone stack; they interact like a real one. On Crunch, Lead and Metal, Bass also sets the power section's low thump |
+| **Presence** | The power amp's top end |
+| **Cab** | Matched (the voice's own), Twin 2x12, AC30 2x12, 4x12, Mesa 4x12, High Gain 4x12, 1x12, or None (for an impulse response or NAM after it) |
+| **Level** | Output level, −24 to +12 dB |
+| **Width** | 0 is mono, like one miked cabinet; up spreads it in stereo while everything under 150 Hz stays centered |
+| **Room** | The room the cabinet is played in. 0 is dry; the lows always stay dry |
 
 ---
 
@@ -50,19 +72,10 @@ plays:
 
 Every voice ends in Guitarix's push-pull 6V6 power amp.
 
-**Knobs** — Voice · Gain · Bass · Mid · Treble · Presence · Cab · Level, and Width in the list.
-
-- **Gain** is drive, not volume: each voice turns its output down as the preamp is turned up, and
-  at the same Gain the voices are loudness-matched, so switching changes character, not level.
-- **Bass / Mid / Treble** are the voice's own tone-stack circuit (they interact, like the real
-  one). On Crunch, Lead and Metal, Bass also sets the power section's low thump (a 5150's
-  Resonance): their tight preamps leave the stack little low end to work on.
-- **Presence**: the power amp's top end. **Level**: output, dB.
-- **Cab**: Matched (the voice's own), Twin 2x12, AC30 2x12, 4x12, Mesa 4x12, High Gain 4x12, 1x12,
-  None (for a cabinet IR or NAM after it).
-- **Width**: 0 is mono, as one miked cabinet is. Turning it up spreads the amp across the stereo
-  field with Disperse (lifted from [Stereoid](https://github.com/legsmechanical/schwung-stereoid)) while keeping everything
-  under 150 Hz in the middle and each ear's level steady.
+On Crunch, Lead and Metal, Bass also sets the power section's low thump (a 5150's Resonance):
+their tight preamps leave the stack little low end to work on. Width is Disperse, lifted from
+[Stereoid](https://github.com/legsmechanical/schwung-stereoid), which keeps everything under
+150 Hz in the middle and each ear's level steady.
 
 **How it stays light.** Each voice is its own compiled Faust class and only the one in use runs
 (a voice change crossfades over 8 ms). The tubes are table lookups. The preamp, tone stack and

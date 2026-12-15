@@ -34,19 +34,60 @@ while it plays waits for the next bar (**Change At** on the Song page sets that)
 
 Style and the pattern name open as a list: hold the knob and click the jog.
 
-**Pages**
+Every knob is described under **Parameters** below.
 
-| Page | Knobs |
-|---|---|
-| Hatchet PLAYER | Mode · Style · Pattern · (its name) · Intensity · Swing · Style Sound · Latch |
-| Song | Tempo From · Tempo · Key · Scale · Swing On · Change At |
-| Hands | Picking · Low Voicing · High Voicing · Voice Split · Lift Chords · Legato · Humanize |
-| Muting | Mute Rule · Chug Depth · Accent Vel · Mute Below · Ghosts · Ghost Vel · Stab Length · Stab On |
+## How it fits the suite
 
-- **Intensity**: below 50 thins the weak hits, above 50 fills in upstrokes.
-- **Key** and **Scale** on Host follow the set's key and scale (Move's, or dAVEBOx's); the
-  harmonized voicings use them.
-- **Low / High Voicing**: power chords, octaves, 3rds or 6ths, either side of **Voice Split**.
+```
+your notes ─► Hatchet PLAYER ──notes + how to play them──► Hatchet ──audio──► Hatchet AMP
+                   │                                                              ▲
+                   └──────────── amp settings, with the next note ────────────────┘
+```
+
+- **Hatchet PLAYER is the guitarist.** It makes no sound. It sends Hatchet notes, plus controls
+  that say how to play each one: stroke direction, palm mute, dead note, choke, which string,
+  hammer-on or slide. Hatchet does the playing; PLAYER decides what is played.
+- **Who owns a setting.** A style sets Hatchet's feel (strum speed, roll, ring, vibrato, neck
+  position) as overrides. Hatchet's knobs show what is playing; turn one there and it is yours
+  again. Mode Off hands every setting back.
+- **Two preset banks.** PLAYER's 33 set the whole chain: style and pattern, Hatchet's sound and
+  Hatchet AMP's. Hatchet's own 14 are for playing it without PLAYER.
+- **Style Sound** (On by default): choosing a style also sets the guitar at once and the amp with
+  your next note, the way that style's first preset does.
+- **Why the amp waits for a note.** Schwung passes a MIDI effect's output to the audio effect
+  only alongside notes, so PLAYER sends Hatchet AMP's settings with the next note it plays.
+
+## Parameters
+
+| Page | Setting | What it does |
+|---|---|---|
+| Main | **Mode** | Off: notes pass through. Shape: you play, it plays it the Style's way. Pattern: hold a chord, it plays a part |
+| | **Style** | The genre (29: punk, post-punk, new wave, goth, indie, metal, soul, funk, hard rock…). Sets how it strums, voices, mutes and picks |
+| | **Pattern** | A code, 1A to 4D: groove number and variation (A main, B busier, C sparser, D a break). A code the style lacks rests (`---`) |
+| | (pattern name) | The same choice, by name from the style's list ("1A Gallop") |
+| | **Intensity** | Below 50 thins the weak hits; above 50 fills in upstrokes |
+| | **Swing** | How far the off-beats are pushed late |
+| | **Style Sound** | On: a style also sets the guitar and the amp |
+| | **Latch** | Pattern keeps playing after you let go |
+| Song | **Tempo From** | Host (the set's tempo) or Manual |
+| | **Tempo** | The tempo when Manual, or when nothing is running |
+| | **Key**, **Scale** | Host follows the set's (Move's, or dAVEBOx's); or pick one. Harmonized voicings use them |
+| | **Swing On** | Swing 16ths or 8ths |
+| | **Change At** | When a style or pattern change made while playing lands: Now, 1/16, 1/8, 1/4, 1/2 or 1 bar (the default) |
+| Hands | **Picking** | Alternate, Down Only, or follow the beat in 8ths or 16ths |
+| | **Low Voicing**, **High Voicing** | What a single note becomes, below and above Voice Split: as played, Power 5, Power 8, octave, 3rds, 6ths |
+| | **Voice Split** | The note where Low Voicing hands over to High |
+| | **Lift Chords** | Moves chords played low up by octaves, into the middle of the neck |
+| | **Legato** | Shape: a note played while the last is held is a hammer-on or slide |
+| | **Humanize** | Varies the pattern's velocities |
+| Muting | **Mute Rule** | Which notes are palm-muted: none, every note below Accent Vel (Soft Muted), or only those that are also below Mute Below (Low Muted) |
+| | **Chug Depth** | How hard a palm mute damps |
+| | **Accent Vel** | Notes at or above this velocity are accents and ring open |
+| | **Mute Below** | The note under which Low Muted mutes |
+| | **Ghosts** | Notes softer than Ghost Vel become dead-note scratches |
+| | **Ghost Vel** | The velocity under which a note is a ghost |
+| | **Stab Length** | Chokes a strum this many ms after it starts (0 lets it ring) |
+| | **Stab On** | Which strums are choked: all, chords only, or upstrokes |
 
 ---
 
@@ -79,21 +120,9 @@ Accents"), and the two draw as one cell. Choosing a style picks its 1A.
 Literal, Shred-lite and Custom play Natural's (Downstrums, Down-Up 8ths, Bass-Strum). Saved sets
 keep style and pattern by name, so adding patterns never changes what one plays.
 
-**Pages**
-- *Main:* Mode · Style · Pattern · Intensity (below 50
-  thins the weak hits, above 50 fills upstrokes) · Swing · Style Sound · Latch
-- *Song:* Tempo From (Host / Manual) · Tempo · Key (Host / Off / C…B) · Scale (Host / Major…) ·
-  Swing On · Change At (Now / 1/16 / 1/8 / 1/4 / 1/2 / 1-bar: when a Style or Pattern change
-  made while playing takes effect — dAVEBOx's Launch choices; default 1-bar)
-- *Hands:* Picking (Alternate / Down Only / Beat 8ths / Beat 16ths) · Low and High Voicing either
-  side of Voice Split · Lift Chords · Legato · Humanize
-
-**Style Sound** (On by default): choosing a style also sets the guitar and Hatchet AMP the way
-that style's first preset does — the guitar at once, the amp with the next note you play. Off, a
-style changes only how the guitar is played. A style with no preset of its own (Literal,
-Shred-lite, Custom) sends nothing. A new PLAYER never retunes the guitar it is put in front of.
-- *Muting:* Mute Rule (Soft Muted / Low Muted) · Chug Depth · Accent Vel · Mute Below · Ghosts ·
-  Ghost Vel · Stab Length · Stab On
+**Style Sound**, Off, leaves a style changing only how the guitar is played. A style with no
+preset of its own (Literal, Shred-lite, Custom) sends nothing. A new PLAYER never retunes the
+guitar it is put in front of.
 
 **Key, scale and tempo from the host.** Key Host follows the set's key and Scale Host its scale,
 each on its own (a key by hand over the set's scale, or the reverse): Move's in stock Schwung,

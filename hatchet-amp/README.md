@@ -5,6 +5,36 @@ Ableton Move: an audio effect, built to sit behind [Hatchet](../hatchet) but fin
 any guitar. 65–115 µs per 128-frame block on the Move (Hatchet itself is ~170), so it can sit on
 every guitar track. Works in stock Schwung and in dAVEBOx.
 
+## User guide
+
+**Set it up.** Put Hatchet AMP in the audio effect of a slot playing **Hatchet**, or any guitar.
+Hatchet PLAYER's presets, and its styles with Style Sound on, set the amp too: it changes with
+the next note you play.
+
+**Knobs**: Voice · Gain · Bass · Mid · Treble · Presence · Cab · Level, and **Width** and **Room**
+in the list.
+
+| Voice | Sounds like | For |
+|---|---|---|
+| Clean | a Fender Twin | soul, new wave, clean indie and goth |
+| Chime | a Vox AC30 | jangle, post-punk, new wave |
+| Crunch | a Marshall JCM800 | punk, hard rock, rhythm |
+| Lead | a Soldano SLO | hard rock and metal leads |
+| Metal | a boosted modern high-gain amp | NWOBHM to speed metal |
+| Heavy | a chug machine | palm-muted chugs, modern metal |
+
+- **Gain** is drive, not volume. The voices are matched in loudness, so changing voice changes
+  the character, not the level.
+- **Bass / Mid / Treble** are the voice's own tone stack, and interact like a real one.
+  **Presence** is the power amp's top end.
+- **Cab**: Matched is the voice's own cabinet. **None** leaves it off, for an impulse response
+  or NAM after the amp.
+- **Width**: 0 is mono, like one miked cabinet; turning it up spreads the amp across the stereo
+  field while the lows stay centered.
+- **Room**: the space the cabinet is played in. 0 is dry; the lows always stay dry.
+
+---
+
 **The amps are [Guitarix](https://guitarix.org)'s**: its triode and 6V6 tube models, its tone-stack
 circuits and its cabinet impulse responses, arranged as five amps for the genres Hatchet PLAYER
 plays:

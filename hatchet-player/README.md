@@ -5,6 +5,51 @@ front of Hatchet in a chain. Hatchet is the guitar and the mechanics of the hand
 player — it decides how a guitarist in a genre would play what you give it. Works in stock Schwung
 and in dAVEBOx.
 
+## User guide
+
+**Set it up.** Put Hatchet PLAYER in a slot's MIDI effect, **Hatchet** in its instrument and
+**Hatchet AMP** in its audio effect. Installing Hatchet PLAYER from Schwung Manager installs the
+other two. In dAVEBOx, set the MIDI effect's Position to **Post**: dAVEBOx records notes, not the
+controls PLAYER sends with them, so in Pre a recording loses the strokes, mutes and slides.
+
+**Start from a preset.** The Presets page holds a few dozen whole rigs: a style, a pattern, the
+guitar's sound and Hatchet AMP's. The amp changes with the first note you play after loading one.
+
+**Mode** (knob 1)
+- **Shape**: you play, and PLAYER plays it the way the Style's guitarist would: stroke
+  direction, voicing, which notes are palm-muted or ghosted, hammer-ons and slides.
+- **Pattern**: hold a chord and it plays a pattern in time with the transport (or at its own
+  Tempo when nothing is running). **Latch** keeps it playing after you let go.
+- **Off**: notes pass straight through.
+
+**Style** (knob 2) is the genre: punk, post-punk, new wave, goth, indie, metal, soul, funk, hard
+rock and more. It sets how PLAYER plays and the guitar's feel. With **Style Sound** On (the
+default), choosing a style also sets the guitar's sound at once and the amp's with your next
+note, the way that style's first preset does.
+
+**Pattern** (knobs 3 and 4) is a code, 1A to 4D: the number is the groove and the letter its
+variation (A the main figure, B busier, C sparser, D a break). A code the style does not have
+rests and reads `---`. Knob 4, beside it, is the same choice by name ("1A Gallop"). A change made
+while it plays waits for the next bar (**Change At** on the Song page sets that).
+
+Style and the pattern name open as a list: hold the knob and click the jog.
+
+**Pages**
+
+| Page | Knobs |
+|---|---|
+| Hatchet PLAYER | Mode · Style · Pattern · (its name) · Intensity · Swing · Style Sound · Latch |
+| Song | Tempo From · Tempo · Key · Scale · Swing On · Change At |
+| Hands | Picking · Low Voicing · High Voicing · Voice Split · Lift Chords · Legato · Humanize |
+| Muting | Mute Rule · Chug Depth · Accent Vel · Mute Below · Ghosts · Ghost Vel · Stab Length · Stab On |
+
+- **Intensity**: below 50 thins the weak hits, above 50 fills in upstrokes.
+- **Key** and **Scale** on Host follow the set's key and scale (Move's, or dAVEBOx's); the
+  harmonized voicings use them.
+- **Low / High Voicing**: power chords, octaves, 3rds or 6ths, either side of **Voice Split**.
+
+---
+
 It makes no sound and spreads no strums itself. It sends Hatchet notes plus the control-protocol
 CCs that say how to play them (Hatchet `docs/STYLES.md`), so it gets better whenever the guitar
 does.
@@ -52,8 +97,8 @@ Shred-lite, Custom) sends nothing. A new PLAYER never retunes the guitar it is p
 
 **Key, scale and tempo from the host.** Key Host follows the set's key and Scale Host its scale,
 each on its own (a key by hand over the set's scale, or the reverse): Move's in stock Schwung,
-read through Schwung's `move_info.h` (`src/dsp/move_info.h`, MIT, Charles Vestal); dAVEBOx's once
-its host publishes it through the same record. Until then, or with a scale that has no seven
+read through Schwung's `move_info.h` (`src/dsp/move_info.h`, MIT, Charles Vestal), and
+dAVEBOx's through the same record. With no key from the host, or a scale that has no seven
 notes (whole tone, diminished), harmonies use parallel intervals. Pentatonic and blues scales
 harmonize in their parent major or minor. Tempo Host uses the host's tempo when no transport is
 running, and falls back to the Tempo setting.

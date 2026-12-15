@@ -11,6 +11,15 @@ folder with its own build, tests and history:
 
 Chain: Hatchet PLAYER -> Hatchet -> Hatchet AMP.
 
+## Install
+
+From Schwung Manager (`move.local:7700`), install **Hatchet PLAYER**: it brings **Hatchet** and
+**Hatchet AMP** with it. Then put Hatchet PLAYER in a slot's MIDI effect, Hatchet in its instrument
+and Hatchet AMP in its audio effect, and load one of Hatchet PLAYER's presets. Each module's
+README opens with a short user guide.
+
+## Building from source
+
     cd hatchet && ./scripts/test.sh && ./scripts/build.sh && ./scripts/install.sh
     cd hatchet-player && ./scripts/test.sh && ./scripts/build.sh && ./scripts/install.sh
     cd hatchet-amp && ./scripts/test.sh && ./scripts/build.sh && ./scripts/install.sh
@@ -18,6 +27,13 @@ Chain: Hatchet PLAYER -> Hatchet -> Hatchet AMP.
 The full-rig chain patches: `hatchet/presets/gen_presets.py` writes them and
 PLAYER's built-in presets from one table; `hatchet/scripts/install_presets.sh`
 copies the patches to the Move.
+
+## Releasing
+
+All three modules share one version. Set it in each `*/src/module.json`, commit,
+and push a tag `vX.Y.Z`: `.github/workflows/release.yml` tests and builds the
+three, attaches `<id>-module.tar.gz` for each, and points `release.json` at
+them.
 
 ## Catalog
 

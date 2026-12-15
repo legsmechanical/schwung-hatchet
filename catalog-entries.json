@@ -9,7 +9,7 @@
     "github_repo": "legsmechanical/schwung-hatchet",
     "default_branch": "main",
     "asset_name": "hatchet-player-module.tar.gz",
-    "min_host_version": "1.10.0",
+    "min_host_version": "1.7.3",
     "requires_modules": [
       "hatchet",
       "hatchet-amp"
@@ -25,7 +25,7 @@
     "github_repo": "legsmechanical/schwung-hatchet",
     "default_branch": "main",
     "asset_name": "hatchet-module.tar.gz",
-    "min_host_version": "1.10.0"
+    "min_host_version": "1.7.3"
   },
   {
     "id": "hatchet-amp",
@@ -37,6 +37,6 @@
     "github_repo": "legsmechanical/schwung-hatchet",
     "default_branch": "main",
     "asset_name": "hatchet-amp-module.tar.gz",
-    "min_host_version": "1.10.0"
+    "min_host_version": "1.7.3"
   }
 ]

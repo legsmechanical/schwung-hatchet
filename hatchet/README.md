@@ -1,7 +1,49 @@
 # Hatchet
 
 A physically modeled six-string electric guitar for [Schwung](https://github.com/charlesvestal/schwung)
-on Ableton Move. Work in progress.
+on Ableton Move.
+
+## User guide
+
+**Set it up.** Load Hatchet as a slot's instrument. For the whole rig, put **Hatchet PLAYER** in
+the slot's MIDI effect and **Hatchet AMP** in its audio effect; installing Hatchet PLAYER from
+Schwung Manager installs the other two with it. Without an amp, Hatchet sounds like a guitar
+plugged straight into the desk.
+
+**Play it.**
+- Six voices, one per string, tuned E A D G B e. A note goes to a string that can play it, as a
+  hand would.
+- Notes held together are strummed: down, low string first.
+- A note pressed while the last one is held is a hammer-on or a slide on its string; letting go
+  is a pull-off.
+- The pitch wheel bends the string you picked last (or all of them: **Bend** on the MIDI page).
+
+**Pages**
+
+| Page | Knobs |
+|---|---|
+| Hatchet | Pickup · Tone · Brightness · Loose · Pick Pos · Sustain · Pick Hard · Volume |
+| Strum | Stroke · Strum · Strum Speed · Strum Range · Up Range · Roll · Drones |
+| Muting | Palm Mute · Mute Depth · Dead Notes · Choke |
+| Left Hand | Auto Legato · Hand Pos · Position · Vibrato · Vib Rate · Vib Delay · Noise · Slide Time |
+| Pick | Pick Hard · Vel Bite · Pick Depth · Ring |
+| MIDI | Bend Range · Vel Sens · Bend |
+
+- **Pickup**: 11 setups (single coils, humbuckers, P90s, and their combinations).
+- **Loose**: how much each pick varies. 0 plays every note the same.
+- **Pick Pos**: where along the string you pick, from the neck to the bridge.
+- **Noise**: the hands' own sounds: fingers lifting, squeaks between chords, hammer thuds,
+  slide and bend rub, fret buzz on hard picks. 0 is a clean, sequenced guitar.
+- **Slide Time**: milliseconds per fret a slide takes (12 is quick, 60 a slow drag).
+
+**With Hatchet PLAYER** in front, the player sets the guitar's feel for its style (strum speed,
+roll, ring, vibrato, neck position). Hatchet's knobs show what is playing; turn one and it is
+yours again. PLAYER's Mode Off hands every one back.
+
+On the device, **Module Help** (a row on the Module page after Hatchet's own pages) covers the
+same ground.
+
+---
 
 The string is the waveguide from **OneTrick CHONK** by Punk Labs LLC
 (GPL-3.0-or-later, <https://punklabs.com/ot-chonk>), retuned for a guitar's range in

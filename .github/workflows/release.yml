@@ -1,0 +1,92 @@
+name: Release
+
+# One tag releases the whole Hatchet suite: each module is tested, built and
+# attached as <id>-module.tar.gz, and release.json (one entry per catalog id,
+# plus PLAYER at the top level for managers that predate the modules map) is
+# pointed at the new release.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  MODULES: "hatchet hatchet-player hatchet-amp"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Full history: the last step checks out main to update release.json,
+      # and this job runs on a tag.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify versions match the tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          for m in $MODULES; do
+            V=$(jq -r .version "$m/src/module.json")
+            if [ "$V" != "$TAG_VERSION" ]; then
+              echo "ERROR: $m/src/module.json is $V, tag is $TAG_VERSION"; exit 1
+            fi
+          done
+          echo "All modules at $TAG_VERSION"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Test
+        run: |
+          for m in $MODULES; do
+            echo "=== $m"; (cd "$m" && ./scripts/test.sh)
+          done
+
+      # build.sh regenerates each module.json from its plugin, then
+      # cross-compiles in the module's own Docker image.
+      - name: Build
+        run: |
+          for m in $MODULES; do
+            echo "=== $m"; (cd "$m" && ./scripts/build.sh)
+          done
+
+      - name: Check generated files are current
+        run: |
+          if ! git diff --quiet; then
+            echo "ERROR: generated files are stale. Run each module's scripts/build.sh and commit the result."
+            git diff --stat; exit 1
+          fi
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            hatchet/dist/hatchet-module.tar.gz
+            hatchet-player/dist/hatchet-player-module.tar.gz
+            hatchet-amp/dist/hatchet-amp-module.tar.gz
+
+      - name: Update release.json
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          BASE="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}"
+          git fetch origin main
+          git checkout -f main
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for m in $MODULES; do
+            jq --arg m "$m" --arg v "$VERSION" --arg u "$BASE/$m-module.tar.gz" \
+              '.modules[$m].version = $v | .modules[$m].download_url = $u' release.json > release.json.tmp
+            mv release.json.tmp release.json
+          done
+          jq --arg v "$VERSION" --arg u "$BASE/hatchet-player-module.tar.gz" \
+            '.version = $v | .download_url = $u' release.json > release.json.tmp
+          mv release.json.tmp release.json
+          git add release.json
+          git commit -m "chore: update release.json for ${{ github.ref_name }}" || echo "No changes to commit"
+          git push origin main

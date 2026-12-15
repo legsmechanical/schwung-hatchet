@@ -6,6 +6,10 @@
     "author": "legsmechanical",
     "component_type": "midi_fx",
     "subcategory": "arpeggiator",
+    "tags": [
+      "chord",
+      "generative"
+    ],
     "github_repo": "legsmechanical/schwung-hatchet",
     "default_branch": "main",
     "asset_name": "hatchet-player-module.tar.gz",
@@ -22,6 +26,9 @@
     "author": "legsmechanical",
     "component_type": "sound_generator",
     "subcategory": "physical-modeling",
+    "tags": [
+      "polyphonic"
+    ],
     "github_repo": "legsmechanical/schwung-hatchet",
     "default_branch": "main",
     "asset_name": "hatchet-module.tar.gz",
@@ -34,6 +41,9 @@
     "author": "legsmechanical",
     "component_type": "audio_fx",
     "subcategory": "distortion-saturation",
+    "tags": [
+      "vintage-emulation"
+    ],
     "github_repo": "legsmechanical/schwung-hatchet",
     "default_branch": "main",
     "asset_name": "hatchet-amp-module.tar.gz",

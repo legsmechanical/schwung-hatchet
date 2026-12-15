@@ -24,9 +24,9 @@ README opens with a short user guide.
     cd hatchet-player && ./scripts/test.sh && ./scripts/build.sh && ./scripts/install.sh
     cd hatchet-amp && ./scripts/test.sh && ./scripts/build.sh && ./scripts/install.sh
 
-The full-rig chain patches: `hatchet/presets/gen_presets.py` writes them and
-PLAYER's built-in presets from one table; `hatchet/scripts/install_presets.sh`
-copies the patches to the Move.
+Presets: `hatchet/presets/gen_presets.py` writes Hatchet's own bank
+(`hatchet/src/dsp/factory_bank.h`) and PLAYER's whole-chain bank
+(`hatchet-player/src/dsp/presets.h`); rebuild both modules after it.
 
 ## Releasing
 

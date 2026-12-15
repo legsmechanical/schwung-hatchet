@@ -351,6 +351,39 @@ int main() {
     check(api->get_param(inst, "nope", b, sizeof b) < 0, "an unknown key reads back negative");
     char big[8192]; int n = api->get_param(inst, "chain_params", big, sizeof big); check(n > 0 && big[n - 1] == ']', "chain_params is complete");
 
+    /* presets: Hatchet's own, for playing it without PLAYER */
+    { fresh(); hatchet_t *h = (hatchet_t *)inst; int same = 1;
+      for (int i = 0; i < HATCHET_PARAM_COUNT; i++) if (h->value[i] != PARAMS[i].def) same = 0;
+      check(same, "a new Hatchet is preset 0, which is Hatchet's defaults");
+      api->get_param(inst, "preset_name", b, sizeof b); check(!strcmp(b, "Standard"), "preset 0 is called Standard");
+      api->get_param(inst, "preset_count", b, sizeof b); check(atoi(b) == HATCHET_FACTORY_COUNT && HATCHET_FACTORY_COUNT >= 10, "preset_count serves the bank");
+      int jazz = -1, chug = -1;
+      for (int p = 0; p < HATCHET_FACTORY_COUNT; p++) {
+          if (!strcmp(HATCHET_FACTORY[p].name, "Jazz Box")) jazz = p;
+          if (!strcmp(HATCHET_FACTORY[p].name, "Chug")) chug = p; }
+      char v[8]; snprintf(v, sizeof v, "%d", jazz);
+      api->set_param(inst, "pw_range", "7"); api->set_param(inst, "ring", "90");
+      api->set_param(inst, "preset", v);
+      api->get_param(inst, "pickup", b, sizeof b); check(atoi(b) == 7, "Jazz Box sets the pickup (HB Neck)");
+      api->get_param(inst, "ring", b, sizeof b); check(atof(b) == 0.0, "a setting the preset does not name goes back to its default");
+      api->get_param(inst, "pw_range", b, sizeof b); check(atof(b) == 7.0, "a preset leaves the MIDI page alone");
+      api->get_param(inst, "preset_name", b, sizeof b); check(!strcmp(b, "Jazz Box"), "preset_name follows");
+      api->set_param(inst, "tone", "12"); api->get_param(inst, "state", st, sizeof st);
+      fresh(); api->set_param(inst, "state", st);
+      api->get_param(inst, "preset_name", b, sizeof b); api->get_param(inst, "tone", v, sizeof v);
+      check(!strcmp(b, "Jazz Box") && atoi(v) == 12, "state keeps the preset and the edit made after it");
+      snprintf(v, sizeof v, "%d", chug); fresh(); api->set_param(inst, "preset", v);
+      api->get_param(inst, "mute", b, sizeof b); check(atoi(b) == 1, "Chug palm-mutes");
+      /* every preset plays: audible, never clipping */
+      int ok = 1;
+      for (int p = 0; p < HATCHET_FACTORY_COUNT; p++) {
+          fresh(); snprintf(v, sizeof v, "%d", p); api->set_param(inst, "preset", v); render_ms(20);
+          size_t mark = pcm.size(); for (int i = 0; i < 6; i++) midi(0x90, E[i], 110); render_ms(800);
+          double r = rms(mark); int peak = 0; for (size_t i = mark; i < pcm.size(); i++) peak = abs(pcm[i]) > peak ? abs(pcm[i]) : peak;
+          printf("      %-16s rms %.3f peak %.2f\n", HATCHET_FACTORY[p].name, r, peak / 32768.0);
+          if (r < 0.01 || peak >= 32767) ok = 0; }
+      check(ok, "every preset is audible on an E chord and does not clip"); }
+
     /* cost: six strings, worst case, all ringing */
     fresh(); api->set_param(inst, "ring", "100"); for (int i = 0; i < 6; i++) midi(0x90, E[i], 110);
     clock_t t0 = clock(); render_ms(20000); double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC;

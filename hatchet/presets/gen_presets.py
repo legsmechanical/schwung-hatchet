@@ -1,31 +1,26 @@
-"""The Hatchet preset library, written two ways from one table:
+"""The Hatchet preset library, two banks, the same shape as Plank's:
 
-  ../hatchet-player/src/dsp/presets.h
-                                 Hatchet PLAYER's BUILT-IN presets, compiled
-                                 into the module and shown on its Presets page
-                                 (preset / preset_count / preset_name, like
-                                 OB-Xd's).
-                                 The whole rig: style and starting pattern; the
-                                 guitar (g_*: pickup, pick, tone...), sent to
-                                 Hatchet as overrides; and the amp (a_*), sent
-                                 to Hatchet AMP with the first note played.
-  presets/patches/hatchet_*.json Full rigs — Schwung chain patches in the slot's
-                                 patch list: Hatchet (pickup, tone, pick), PLAYER
-                                 and Hatchet AMP (voice, EQ, cabinet, width, room) in
-                                 one load. A MIDI effect cannot reach the amp, so
-                                 only a patch sets all three.
+  ../hatchet-player/src/dsp/presets.h   (table P below)
+      Hatchet PLAYER's built-in presets, for the whole chain, on PLAYER's
+      Presets page: style and starting pattern; the guitar (g_*: pickup, pick,
+      tone...), sent to Hatchet as overrides; and the amp (a_*), sent to
+      Hatchet AMP with the first note played.
+  ../src/dsp/factory_bank.h             (table INSTRUMENT below)
+      Hatchet's own presets, on its root page, for playing it without PLAYER:
+      the guitar and the hands (strum, muting, ring, vibrato). Each sets every
+      setting but the MIDI page; anything a preset does not name is Hatchet's
+      default. The first is Hatchet's defaults, loaded when Hatchet is created.
 
-    python3 presets/gen_presets.py
-    scripts/install_presets.sh          (copies both to the Move)
+    python3 presets/gen_presets.py      then rebuild hatchet and hatchet-player
 
 A Pattern preset starts on one groove; its style's other grooves and
 variations (6-12 of them) are the alternatives on PLAYER's Pattern knob.
 Styles and patterns are named, never numbered (PLAYER state v4), and checked
 here against PLAYER's pattern library.
 
-Hatchet's feel knobs (strum, ring, vibrato, position) are not set here: the
-style sends them. What a preset sets on Hatchet is the instrument — pickup,
-tone, brightness, looseness, pick.
+In a PLAYER preset, Hatchet's feel knobs (strum, ring, vibrato, position) are
+not set: the style sends them. What it sets on Hatchet is the instrument —
+pickup, tone, brightness, looseness, pick.
 """
 import json, os, sys, importlib.util
 
@@ -104,9 +99,6 @@ ROOM = {"Atmospheric": 45, "Ethereal": 50, "Shoegaze": 45, "Goth": 40, "Loud-Qui
         "Thrash": 12, "Speed Metal": 12, "Hardcore": 12, "NWOBHM": 18}
 ROOM_DEFAULT = 20
 
-out_dir = os.path.join(HERE, "patches"); os.makedirs(out_dir, exist_ok=True)
-for f in os.listdir(out_dir):
-    if f.startswith("hatchet_"): os.remove(os.path.join(out_dir, f))
 player_presets = []
 names = set()
 for name, style, pat, mode, guitar, player, amp in P:
@@ -123,16 +115,6 @@ for name, style, pat, mode, guitar, player, amp in P:
     rig = dict(pl)
     for k in ("pickup", "pickpos", "tone", "bright", "loose", "strike"): rig["g_" + k] = g[k]
     for k in ("voice", "gain", "bass", "mid", "treble", "presence", "cab", "width", "room", "level"): rig["a_" + k] = a[k]
-    full = "Hatchet " + name
-    chain = {
-        "custom_name": full,
-        "synth": {"module": "hatchet", "config": {"state": g}, "bypassed": 0},
-        "midi_fx": [{"type": "hatchet-player", "params": {"state": pl}}],
-        "audio_fx": [{"type": "hatchet-amp", "params": {"state": a}, "bypassed": 0}],
-    }
-    fn = "hatchet_" + "".join(c.lower() if c.isalnum() else "_" for c in name).strip("_") + ".json"
-    with open(os.path.join(out_dir, fn), "w") as f:
-        json.dump({"name": full, "version": 1, "chain": chain}, f, indent=2); f.write("\n")
     player_presets.append((name, json.dumps(rig, separators=(",", ":"))))
 
 header = os.path.join(HERE, "..", "..", "hatchet-player", "src", "dsp", "presets.h")
@@ -144,4 +126,48 @@ with open(header, "w") as f:
     for name, st in player_presets:
         f.write("    {%s, %s},\n" % (json.dumps(name), json.dumps(st)))
     f.write("};\n#define N_PRESETS ((int)(sizeof(kPresets) / sizeof(kPresets[0])))\n")
-print("%d presets -> PLAYER's built-in presets.h and presets/patches/" % len(P))
+
+# Hatchet's own presets: name, {setting: value}. Values are display units;
+# Pickup, Stroke, Strum Range and Position take their option names. Volume (gain)
+# evens the levels out: bridge pickups and palm muting come out quieter.
+INSTRUMENT = [
+    ("Standard",       {}),
+    ("Glassy Neck",    dict(pickup="Strat Neck", bright=80, tone=90, pickpos=30, strike=35, ring=25)),
+    ("Quack",          dict(pickup="Strat Br+Mid", bright=75, tone=80, pickpos=55, gain=3)),
+    ("Bridge Twang",   dict(pickup="Strat Bridge", bright=85, tone=90, pickpos=75, strike=60, gain=4)),
+    ("Jangle",         dict(pickup="Strat Middle", bright=80, tone=90, ring=70, strum_spd=40)),
+    ("Funk Chank",     dict(pickup="Strat Mid+Nk", bright=80, strum_rng="High 4", strum_spd=75, choke=40, gain=3)),
+    ("Jazz Box",       dict(pickup="HB Neck", tone=40, bright=35, pickpos=25, strike=25, loose=40,
+                            vel_bite=15, sustain=80, noise=30)),
+    ("Humbucker Rock", dict(pickup="HB Bridge", strike=65, pickpos=55, gain=3)),
+    ("Fat Rhythm",     dict(pickup="HB Both", tone=75, strike=55)),
+    ("Chug",           dict(pickup="HB Bridge", strike=70, stroke="Down Only", strum_rng="Low 3",
+                            mute=1, mute_dep=55, gain=4)),
+    ("P90 Grit",       dict(pickup="P90 Bridge", bright=75, strike=65, pickpos=60, gain=3)),
+    ("Warm P90",       dict(pickup="P90 Neck", tone=65, bright=55, pickpos=30, gain=-1)),
+    ("Slow Roll",      dict(pickup="Strat Neck", roll=90, ring=80, vib=15)),
+    ("Singing Lead",   dict(pickup="HB Neck", strum=0, ring=20, vib=35, vib_dly=250,
+                            position="Up Neck", legato=1, gain=-6)),
+]
+OPTS = {"pickup": PICKUPS, "stroke": ["Alternate", "Down Only"], "strum_rng": ["All", "Low 3", "High 4"],
+        "position": ["Open", "Up Neck"]}
+# Every key Hatchet has (hatchet_plugin.cpp PARAMS), so a typo fails here.
+KEYS = set("pickup loose pickpos bright tone sustain strike depth vel_bite gain ring stroke strum strum_spd "
+           "strum_rng up_rng roll drones mute mute_dep dead choke legato handpos position vib vib_rate "
+           "vib_dly noise slide_ms".split())
+rows = []
+for name, d in INSTRUMENT:
+    assert all(k in KEYS for k in d), (name, d)
+    st = {k: (OPTS[k].index(v) if isinstance(v, str) else v) for k, v in d.items()}
+    rows.append((name, json.dumps(st, separators=(",", ":"))))
+assert len({n for n, _ in rows}) == len(rows)
+bank = os.path.join(HERE, "..", "src", "dsp", "factory_bank.h")
+with open(bank, "w") as f:
+    f.write("/* Generated by hatchet/presets/gen_presets.py — edit the INSTRUMENT table there, not here.\n"
+            " * Hatchet's own presets: the settings each one changes from Hatchet's defaults\n"
+            " * (every setting but the MIDI page is reset first). */\n")
+    f.write("static const struct { const char *name; const char *state; } HATCHET_FACTORY[] = {\n")
+    for name, st in rows:
+        f.write("    {%s, %s},\n" % (json.dumps(name), json.dumps(st)))
+    f.write("};\n#define HATCHET_FACTORY_COUNT ((int)(sizeof(HATCHET_FACTORY) / sizeof(HATCHET_FACTORY[0])))\n")
+print("%d PLAYER presets -> hatchet-player presets.h; %d Hatchet presets -> factory_bank.h" % (len(P), len(rows)))

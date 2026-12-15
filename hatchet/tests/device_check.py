@@ -69,6 +69,14 @@ with SchwungBus() as bus:
         check(cp.count('"key"') >= 30, "it serves its typed parameter table (%d params)" % cp.count('"key"'))
         put(bus, "synth:ring", "100"); bus.wait_frame(10)
         check(rd(bus, "synth:ring") == "100.000", "a setting can be written and read back")
+        # Hatchet's own presets, as Plank's: root page browses them
+        check(rd(bus, "synth:preset_count") == "14" and rd(bus, "synth:preset_name") == "Standard",
+              "Hatchet serves its 14 presets, starting on Standard")
+        put(bus, "synth:preset", "6"); bus.wait_frame(10)
+        check(rd(bus, "synth:preset_name") == "Jazz Box" and rd(bus, "synth:pickup") == "7" and rd(bus, "synth:ring") == "0.000",
+              "choosing a preset loads it (Jazz Box: HB Neck, Ring back to 0)")
+        put(bus, "synth:preset", "0"); bus.wait_frame(10)
+        put(bus, "synth:ring", "100"); bus.wait_frame(10)
 
         for n in (40, 47, 52, 56, 59, 64): note(bus, n, True, 110)
         bus.wait_frame(30)

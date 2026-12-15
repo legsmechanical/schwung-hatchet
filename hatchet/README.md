@@ -36,6 +36,9 @@ plugged straight into the desk.
   slide and bend rub, fret buzz on hard picks. 0 is a clean, sequenced guitar.
 - **Slide Time**: milliseconds per fret a slide takes (12 is quick, 60 a slow drag).
 
+**Presets.** Hatchet's root page browses 14 guitars for playing it on its own (Standard, Jazz
+Box, Chug, Singing Lead…). For the whole chain, use PLAYER's presets instead.
+
 **With Hatchet PLAYER** in front, the player sets the guitar's feel for its style (strum speed,
 roll, ring, vibrato, neck position). Hatchet's knobs show what is playing; turn one and it is
 yours again. PLAYER's Mode Off hands every one back.
@@ -73,13 +76,14 @@ GPL-3.0-or-later.
 
 ## Presets
 
-30-odd presets, each a whole guitar: Hatchet PLAYER's style and starting pattern, Hatchet's
-pickup and pick, and Hatchet AMP's voice, EQ, cabinet and width. They are **built into Hatchet
-PLAYER** and shown on its Presets page, like any module's factory presets; the amp settings go to
-Hatchet AMP with the first note played after a preset loads. The same table also writes **full-rig
-chain patches** ("Hatchet Thrash Machine"…) for the slot's patch list.
+Two banks, both built into the modules, the same way Plank's are:
+
+- **Hatchet's own** (14, on its root page): guitars for playing Hatchet without PLAYER. Each sets
+  every page but MIDI; a setting a preset does not name goes back to its default.
+- **Hatchet PLAYER's** (33, on its Presets page): the whole chain. PLAYER's style and starting
+  pattern, Hatchet's pickup and pick, and Hatchet AMP's voice, EQ, cabinet and width; the amp
+  settings go to Hatchet AMP with the first note played after a preset loads.
 
 ```sh
-python3 presets/gen_presets.py    # PLAYER's src/dsp/presets.h + presets/patches/, checked against its library
-scripts/install_presets.sh        # copy the patches to the Move (rebuild PLAYER for the built-ins)
+python3 presets/gen_presets.py    # writes src/dsp/factory_bank.h and PLAYER's src/dsp/presets.h
 ```

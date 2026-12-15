@@ -1,0 +1,42 @@
+[
+  {
+    "id": "hatchet-player",
+    "name": "Hatchet PLAYER",
+    "description": "A guitarist for Hatchet: hold a chord and it plays a genre's patterns, or play and it strums, voices and mutes the way that genre's guitarist would. Its presets set up the whole rig. Installs Hatchet and Hatchet AMP with it.",
+    "author": "legsmechanical",
+    "component_type": "midi_fx",
+    "subcategory": "arpeggiator",
+    "github_repo": "legsmechanical/schwung-hatchet",
+    "default_branch": "main",
+    "asset_name": "hatchet-player-module.tar.gz",
+    "min_host_version": "1.10.0",
+    "requires_modules": [
+      "hatchet",
+      "hatchet-amp"
+    ]
+  },
+  {
+    "id": "hatchet",
+    "name": "Hatchet",
+    "description": "Physically modeled six-string electric guitar: waveguide strings derived from OneTrick CHONK (Punk Labs LLC), eleven pickup configurations, palm mute, hammer-ons, slides and string noise.",
+    "author": "legsmechanical",
+    "component_type": "sound_generator",
+    "subcategory": "physical-modeling",
+    "github_repo": "legsmechanical/schwung-hatchet",
+    "default_branch": "main",
+    "asset_name": "hatchet-module.tar.gz",
+    "min_host_version": "1.10.0"
+  },
+  {
+    "id": "hatchet-amp",
+    "name": "Hatchet AMP",
+    "description": "A light guitar amp and cabinet from Guitarix's tube, tone-stack and cabinet models: Clean, Chime, Crunch, Lead, Metal and Heavy, with Width and Room.",
+    "author": "legsmechanical",
+    "component_type": "audio_fx",
+    "subcategory": "distortion-saturation",
+    "github_repo": "legsmechanical/schwung-hatchet",
+    "default_branch": "main",
+    "asset_name": "hatchet-amp-module.tar.gz",
+    "min_host_version": "1.10.0"
+  }
+]

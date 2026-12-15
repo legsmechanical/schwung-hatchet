@@ -1,6 +1,6 @@
 # Hatchet PLAYER
 
-A guitarist for [Hatchet](../schwung-hatchet): a Schwung MIDI effect for Ableton Move that sits in
+A guitarist for [Hatchet](../hatchet): a Schwung MIDI effect for Ableton Move that sits in
 front of Hatchet in a chain. Hatchet is the guitar and the mechanics of the hands; PLAYER is the
 player — it decides how a guitarist in a genre would play what you give it. Works in stock Schwung
 and in dAVEBOx.

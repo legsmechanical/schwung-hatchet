@@ -2,8 +2,8 @@
 
 For the session working on the dAVEBOx host (dbx-host). Written 2026-10-14 from the Hatchet side; updated the same day for the Hatchet/PLAYER split.
 
-**The modules.** Hatchet (`schwung-hatchet`, a `sound_generator`: a six-string physically modeled
-guitar) and Hatchet PLAYER (`schwung-hatchet-player`, a `midi_fx`: hold a chord, it plays a genre
+**The modules.** Hatchet (`schwung-hatchet/hatchet`, a `sound_generator`: a six-string physically modeled
+guitar) and Hatchet PLAYER (`schwung-hatchet/hatchet-player`, a `midi_fx`: hold a chord, it plays a genre
 pattern into Hatchet). Both are installed in the stock tree. dbx-host's `sound_generators` and
 `midi_fx` folders are symlinks to stock, so dAVEBOx already lists them. Both pass an on-device check
 in stock Schwung. **Neither has been run on dAVEBOx yet.**
@@ -63,7 +63,7 @@ What the modules read:
 
 ## 3. Checking it on the device
 
-`schwung-hatchet/tests/device_check.py` drives a chain through the test bus. It addresses slot 0
+`schwung-hatchet/hatchet/tests/device_check.py` drives a chain through the test bus. It addresses slot 0
 only, refuses unless slot 0 is empty, and sends notes on cable 2, channel 1. Pointed at a dbx-host
 `schwung-testd` (started after the session is up), it should run as-is once slot 0 is free. It is
 the quickest way to confirm the modules, the key/scale read and the MIDI FX positions on dAVEBOx.

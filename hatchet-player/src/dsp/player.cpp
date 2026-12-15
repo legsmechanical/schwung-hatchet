@@ -190,7 +190,7 @@ typedef struct { const char *name; const char *steps; const char *style; int swi
 static const char *kCodes[N_CODES] = {"1A", "1B", "1C", "1D", "2A", "2B", "2C", "2D",
                                       "3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"};
 #define N_LEGACY ((int)(sizeof(kLegacyPatterns) / sizeof(kLegacyPatterns[0])))
-/* Built-in presets (schwung-hatchet/presets/gen_presets.py): each a whole rig —
+/* Built-in presets (hatchet/presets/gen_presets.py): each a whole rig —
  * style, pattern, guitar, amp — served like any module's factory presets
  * (preset / preset_count / preset_name) on a Presets page. */
 #include "presets.h"

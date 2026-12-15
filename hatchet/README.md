@@ -14,7 +14,7 @@ Each of the six voices is one string, tuned E A D G B e, and plays only what tha
 Hatchet is the guitar and the mechanics of the hands: strums, palm mute, dead notes, choke,
 hammer-ons and slides, hand position, vibrato, drones. Genre styles — what a punk or metal or soul
 guitarist does with what you play — live in its companion MIDI effect,
-[Hatchet PLAYER](../schwung-hatchet-player), which plays Hatchet through the control protocol in
+[Hatchet PLAYER](../hatchet-player), which plays Hatchet through the control protocol in
 `docs/STYLES.md`.
 
 ```sh

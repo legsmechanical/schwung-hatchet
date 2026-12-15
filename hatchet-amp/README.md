@@ -1,7 +1,7 @@
 # Hatchet AMP
 
 A light guitar amp and speaker cabinet for [Schwung](https://github.com/charlesvestal/schwung) on
-Ableton Move: an audio effect, built to sit behind [Hatchet](../schwung-hatchet) but fine behind
+Ableton Move: an audio effect, built to sit behind [Hatchet](../hatchet) but fine behind
 any guitar. 65–115 µs per 128-frame block on the Move (Hatchet itself is ~170), so it can sit on
 every guitar track. Works in stock Schwung and in dAVEBOx.
 
@@ -31,7 +31,7 @@ Every voice ends in Guitarix's push-pull 6V6 power amp.
 - **Cab**: Matched (the voice's own), Twin 2x12, AC30 2x12, 4x12, Mesa 4x12, High Gain 4x12, 1x12,
   None (for a cabinet IR or NAM after it).
 - **Width**: 0 is mono, as one miked cabinet is. Turning it up spreads the amp across the stereo
-  field with Disperse (lifted from [Stereoid](../schwung-stereoid)) while keeping everything
+  field with Disperse (lifted from [Stereoid](https://github.com/legsmechanical/schwung-stereoid)) while keeping everything
   under 150 Hz in the middle and each ear's level steady.
 
 **How it stays light.** Each voice is its own compiled Faust class and only the one in use runs

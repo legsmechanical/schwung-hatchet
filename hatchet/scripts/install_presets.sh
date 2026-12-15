@@ -3,7 +3,7 @@
 # presets/gen_presets.py) to the Move's patch folder; dAVEBOx's is a symlink to
 # it. Replaces old library patches (hatchet_*), touches nothing else. No restart.
 # PLAYER's presets are BUILT INTO the module (gen_presets.py writes its
-# presets.h): rebuild and install schwung-hatchet-player for those.
+# presets.h): rebuild and install ../hatchet-player for those.
 set -e
 cd "$(dirname "$0")/.."
 MOVE_HOST="${MOVE_HOST:-ableton@move.local}"

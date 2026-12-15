@@ -1,0 +1,47 @@
+// Hatchet AMP — the five amps, built from Guitarix's tube stages and tone
+// stacks (guitarix.lib, tonestack.dsp: GPL-2.0-or-later, Hermann Meyer, James
+// Warden, Andreas Degert, Pete Shorthose; see src/dsp/gx/COPYING.guitarix).
+// The stage constants are Guitarix's own (gxamp.dsp, gxamp3, gxamp7, gxamp8,
+// gxamp14). Each voice is compiled to its own class, so only the one in use
+// runs. The wrapper runs them at TWICE the sample rate; the cabinet is the
+// wrapper's (a short impulse response from Guitarix).
+import("stdfaust.lib");
+import("guitarix.lib");
+
+gain01 = hslider("Gain", 50, 0, 100, 0.1) / 100 : si.smoo;
+gainDb(lo, hi) = lo + gain01 * (hi - lo);
+ts = component("tonestack.dsp");
+// a voice uses its circuit as  ts[tse = ts.ts.<name>;]  (as Guitarix's tonestack_*.dsp do);
+// its Treble / Middle / Bass sliders are the wrapper's
+
+// ---- the tubes (Guitarix's constants) -------------------------------------
+ax1 = tubestage(TB_12AX7_68k, 86.0, 2700.0, 1.581656);
+ax2 = tubestage(TB_12AX7_250k, 132.0, 1500.0, 1.204285);
+ax3 = tubestage(TB_12AX7_250k, 194.0, 820.0, 0.840703);
+au1 = tubestage(TB_12AU7_68k, 86.0, 2700.0, 3.718962);
+au2 = tubestage(TB_12AU7_250k, 132.0, 1500.0, 2.314844);
+at1 = tubestage(TB_12AT7_68k, 86.0, 2700.0, 2.617753);
+at2 = tubestage(TB_12AT7_250k, 132.0, 1500.0, 1.887332);
+miller = fi.lowpass(1, 6531.0);          // Guitarix's interstage roll-off
+
+// a 12AX7 pair whose second stage feeds back into the first (gxamp7): the
+// cascade of a high-gain lead channel
+axcascade = (ax1 : + ~ (0.6 * ax2)) : miller : (ax2 : + ~ (0.6 * ax3)) : ax3;
+
+// the power amp: a push-pull pair of 6V6s, each half clipping its own way (gxamp7).
+// The high-gain voices drive it gently: clipped hard, it flattens the tone stack.
+pushpull(g) = *(g) <: (min(0.7, tubestage(TB_6V6_250k, 6531.0, 410.0, 0.572721)),
+                       max(-0.75, tubestage(TB_6V6_68k, 6531.0, 410.0, 0.581274))) :> _;
+
+// Gain is a drive knob, not a volume knob: the output is turned down by
+// `c` of every dB the preamp is turned up past the middle of its range. A
+// clean amp's gain is mostly volume (c near 1); a saturated one's is not.
+drive(lo, hi, c) = *(ba.db2linear(gainDb(lo, hi)));
+makeup(lo, hi, c) = *(ba.db2linear(0 - c * (gainDb(lo, hi) - (lo + hi) / 2)));
+
+// Depth: the low thump a high-gain amp's power section and speaker add (a
+// 5150's Resonance). A tight voice cuts the lows before its tone stack, so
+// there the stack's Bass has little to work on; this shelf, on the same Bass
+// knob, after the power amp, gives it back. `db` is its reach at either end.
+bassKnob = vslider(".amp.tonestack.Bass[alias]", 0.5, 0, 1, 0.01);    // the tone stack's own control
+depth(db) = fi.low_shelf(db * (bassKnob - 0.5) * 2 : si.smoo, 110);

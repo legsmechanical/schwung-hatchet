@@ -1,0 +1,258 @@
+{
+  "id": "hatchet-amp",
+  "name": "Hatchet AMP",
+  "abbrev": "HAMP",
+  "version": "0.2.1",
+  "description": "A light guitar amp and cabinet built from Guitarix's tube, tone-stack and cabinet models: Clean (Twin), Chime (AC30), Crunch (JCM800), Lead (Soldano), Metal (boosted high gain), each with its matched cabinet, plus Width that keeps the low end in the middle.",
+  "author": "legsmechanical",
+  "license": "GPL-3.0-or-later",
+  "dsp": "hatchet-amp.so",
+  "api_version": 2,
+  "capabilities": {
+    "chainable": true,
+    "component_type": "audio_fx",
+    "audio_in": true,
+    "chain_params": [
+      {
+        "key": "voice",
+        "name": "Voice",
+        "type": "enum",
+        "options": [
+          "Clean",
+          "Chime",
+          "Crunch",
+          "Lead",
+          "Metal",
+          "Heavy"
+        ],
+        "default": "Crunch"
+      },
+      {
+        "key": "gain",
+        "name": "Gain",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "bass",
+        "name": "Bass",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "mid",
+        "name": "Mid",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "treble",
+        "name": "Treble",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "presence",
+        "name": "Presence",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "cab",
+        "name": "Cab",
+        "type": "enum",
+        "options": [
+          "Matched",
+          "Twin 2x12",
+          "AC30 2x12",
+          "4x12",
+          "Mesa 4x12",
+          "High Gain 4x12",
+          "1x12",
+          "None"
+        ],
+        "default": "Matched"
+      },
+      {
+        "key": "level",
+        "name": "Level",
+        "type": "int",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "step": 1,
+        "unit": "dB"
+      },
+      {
+        "key": "width",
+        "name": "Width",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "room",
+        "name": "Room",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "step": 1,
+        "unit": "%"
+      }
+    ],
+    "ui_hierarchy": {
+      "modes": null,
+      "levels": {
+        "root": {
+          "label": "Hatchet AMP",
+          "params": [
+            {
+              "key": "voice",
+              "name": "Voice",
+              "type": "enum",
+              "options": [
+                "Clean",
+                "Chime",
+                "Crunch",
+                "Lead",
+                "Metal",
+                "Heavy"
+              ],
+              "default": "Crunch"
+            },
+            {
+              "key": "gain",
+              "name": "Gain",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "bass",
+              "name": "Bass",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "mid",
+              "name": "Mid",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "treble",
+              "name": "Treble",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "presence",
+              "name": "Presence",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "cab",
+              "name": "Cab",
+              "type": "enum",
+              "options": [
+                "Matched",
+                "Twin 2x12",
+                "AC30 2x12",
+                "4x12",
+                "Mesa 4x12",
+                "High Gain 4x12",
+                "1x12",
+                "None"
+              ],
+              "default": "Matched"
+            },
+            {
+              "key": "level",
+              "name": "Level",
+              "type": "int",
+              "min": -24,
+              "max": 12,
+              "default": 0,
+              "step": 1,
+              "unit": "dB"
+            },
+            {
+              "key": "width",
+              "name": "Width",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "room",
+              "name": "Room",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            }
+          ],
+          "knobs": [
+            "voice",
+            "gain",
+            "bass",
+            "mid",
+            "treble",
+            "presence",
+            "cab",
+            "level"
+          ]
+        }
+      }
+    }
+  }
+}

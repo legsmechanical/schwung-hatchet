@@ -1,0 +1,58 @@
+{
+ "title": "Hatchet AMP",
+ "children": [
+  {
+   "title": "Overview",
+   "lines": [
+    "A light guitar amp",
+    "and cabinet, from",
+    "Guitarix models.",
+    "",
+    "Voices are matched",
+    "in loudness: change",
+    "voice, not level."
+   ]
+  },
+  {
+   "title": "Voices",
+   "lines": [
+    "Clean: a Twin.",
+    "Chime: an AC30.",
+    "Crunch: a JCM800.",
+    "Lead: a Soldano.",
+    "Metal: boosted high",
+    "gain.",
+    "Heavy: a chug",
+    "machine."
+   ]
+  },
+  {
+   "title": "Controls",
+   "lines": [
+    "Gain is drive, not",
+    "volume.",
+    "Bass, Mid, Treble:",
+    "the amp's tone",
+    "stack.",
+    "Presence: the top.",
+    "Cab: Matched is the",
+    "voice's own.",
+    "Width: 0 is mono;",
+    "lows stay centred.",
+    "Room: the space the",
+    "cab is played in.",
+    "0 is dry; lows stay",
+    "dry."
+   ]
+  },
+  {
+   "title": "Presets",
+   "lines": [
+    "Hatchet PLAYER's",
+    "presets set the amp",
+    "too, on the first",
+    "note you play."
+   ]
+  }
+ ]
+}

@@ -1296,6 +1296,7 @@ static void set_param(void *inst, const char *key, const char *v) {
         if (k < 0) { char *end; long x = strtol(v, &end, 10); if (end != v) k = (int)x; }
         if (k < 0 || k >= N_PRESETS) return;
         set_param(inst, "state", kPresets[k].state);
+        set_value(p, pidx("speed"), 2);               /* a preset plays its pattern as written: x1 */
         p->preset = k;
         return;
     }

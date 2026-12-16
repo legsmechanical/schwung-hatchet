@@ -74,7 +74,7 @@ your notes ─► Hatchet PLAYER ──notes + how to play them──► Hatchet
 | | **Key**, **Scale** | Host follows the set's (Move's, or dAVEBOx's); or pick one. Harmonized voicings use them |
 | | **Swing On** | Swing 16ths or 8ths |
 | | **Change At** | When a style or pattern change made while playing lands: Now, 1/16, 1/8, 1/4, 1/2 or 1 bar (the default) |
-| | **Speed** | Plays the pattern at /4, /2, x1 (the default), x2 or x4 its written speed: each detent doubles or halves it, so x2 turns a part in 8ths into 16ths. Swing and Change At stay on the song's beat |
+| | **Speed** | Plays the pattern at /4, /2, x1 (the default), x2 or x4 its written speed: each detent doubles or halves it, so x2 turns a part in 8ths into 16ths. Swing and Change At stay on the song's beat. Choosing a preset puts it back to x1 |
 | Hands | **Picking** | Alternate, Down Only, or follow the beat in 8ths or 16ths |
 | | **Low Voicing**, **High Voicing** | What a single note becomes, below and above Voice Split: as played, Power 5, Power 8, octave, 3rds, 6ths |
 | | **Voice Split** | The note where Low Voicing hands over to High |

@@ -385,8 +385,56 @@ int main() {
       check(atoi(d) == 5 || !strcmp(d, "1-bar"), "Change At defaults to 1-bar (as before)");
       char hj[65536]; api->get_param(inst, "ui_hierarchy", hj, sizeof hj);
       const char *song = strstr(hj, "\"song\":"), *hands = strstr(hj, "\"hands\":");
-      const char *sk = strstr(song, "\"swing_on\",\"change_q\"]");
-      check(sk && sk < hands, "Change At is on the Song page (knob 6)"); (void)cq; }
+      const char *sk = strstr(song, "\"swing_on\",\"change_q\",\"speed\"]");
+      check(sk && sk < hands, "Change At and Speed are on the Song page (knobs 6 and 7)"); (void)cq; }
+    /* ---- Speed: the pattern's steps at /4 .. x4 ---- */
+    {
+        auto onsets = [](size_t from) { std::vector<double> v; for (size_t i = from; i < evs.size(); i++)
+            if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && (v.empty() || evs[i].beat - v.back() > 0.05)) v.push_back(evs[i].beat); return v; };
+        auto even = [](const std::vector<double> &v, double gap, int need) {
+            if ((int)v.size() < need) return false;
+            for (size_t i = 0; i < v.size(); i++) {
+                if (fabs(v[i] / gap - floor(v[i] / gap + 0.5)) * gap > 0.02) return false;            /* on its grid */
+                if (i && fabs(v[i] - v[i - 1] - gap) > 0.02) return false;                              /* no gaps, no doubles */
+            }
+            return true; };
+        char gv[16];
+        fresh(); api->get_param(inst, "speed", gv, sizeof gv);
+        check(!strcmp(gv, "x1") || atoi(gv) == 2, "Speed defaults to x1");
+        const char *sp[4] = {"/2", "x1", "x2", "x4"}; const double gap[4] = {1.0, 0.5, 0.25, 0.125};
+        for (int k = 0; k < 4; k++) {
+            fresh(); api->set_param(inst, "speed", sp[k]); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(4.0);
+            char what[96]; snprintf(what, sizeof what, "Speed %s: an 8ths pattern hits every %g beat, on the grid", sp[k], gap[k]);
+            check(even(onsets(0), gap[k], (int)(3.5 / gap[k])), what);
+            chord_off(E); run(0.5);
+        }
+        fresh(); api->set_param(inst, "speed", "/4"); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(8.0);
+        check(even(onsets(0), 2.0, 4), "Speed /4: every half bar");
+        fresh(false); api->set_param(inst, "speed", "x2"); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(2.0);
+        check(even(onsets(0), 0.25, 7), "Speed x2 with no transport: 16ths on its own clock");
+        /* turned while it plays: the next step on the new grid, no burst */
+        fresh(); api->set_param(inst, "pattern", "Punk: 1A 8th Downstrokes"); chord_on(E); run(2.1);
+        api->set_param(inst, "speed", "x2"); size_t m = evs.size(); run(1.9);
+        std::vector<double> after = onsets(m);
+        check(!after.empty() && after[0] > 2.1 && after[0] < 2.26 && even(after, 0.25, 7), "turning Speed while it plays moves to the new grid at once, with no burst");
+        /* Change At stays in the song's bars at any Speed */
+        const char *cs[2] = {"x2", "/2"};
+        for (int k = 0; k < 2; k++) {
+            fresh(); api->set_param(inst, "speed", cs[k]); api->set_param(inst, "style", "Punk"); api->set_param(inst, "pattern", "1A");
+            chord_on(E); run(2.3);
+            api->set_param(inst, "pattern", "2D");                /* a code the style lacks: rests */
+            size_t m2 = evs.size(); run(3.5);
+            std::vector<double> v = onsets(m2);
+            bool played_on = !v.empty() && v.back() > 2.9, stopped = true;
+            for (double b : v) if (b > 4.0 - 1e-6) stopped = false;
+            char what[96]; snprintf(what, sizeof what, "Speed %s: a change lands on the bar line (Change At 1-bar), not a bar early or late", cs[k]);
+            check(played_on && stopped, what);
+        }
+        std::string st; { char b[8192]; api->set_param(inst, "speed", "x4"); api->get_param(inst, "state", b, sizeof b); st = b; }
+        fresh(); api->set_param(inst, "state", st.c_str()); api->get_param(inst, "speed", gv, sizeof gv);
+        check(!strcmp(gv, "x4") || atoi(gv) == 4, "Speed is saved with the set");
+    }
+
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Thrash"); run(0.1);
     check(last_cc(63) == (65 * 127 + 50) / 100, "a style sends its Vel Bite (Thrash: 65)");
 

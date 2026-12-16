@@ -279,6 +279,19 @@
                 "1-bar"
               ],
               "default": 5
+            },
+            {
+              "key": "speed",
+              "name": "Speed",
+              "type": "enum",
+              "options": [
+                "/4",
+                "/2",
+                "x1",
+                "x2",
+                "x4"
+              ],
+              "default": 2
             }
           ],
           "knobs": [
@@ -287,7 +300,8 @@
             "key",
             "scale",
             "swing_on",
-            "change_q"
+            "change_q",
+            "speed"
           ]
         },
         "hands": {

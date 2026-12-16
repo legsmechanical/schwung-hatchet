@@ -1,27 +1,27 @@
 {
-  "version": "0.3.0",
-  "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.0/hatchet-player-module.tar.gz",
+  "version": "0.3.1",
+  "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.1/hatchet-player-module.tar.gz",
   "name": "Hatchet PLAYER",
   "description": "A guitarist for Hatchet. Shape mode plays what you play the way a genre's guitarist would (stroke, voicing, muting, legato); Pattern mode plays genre patterns from a held chord — punk, post-punk, new wave, goth, indie, classic metal, soul, hard rock. Key and tempo from the host.",
   "repo_url": "https://github.com/legsmechanical/schwung-hatchet",
   "modules": {
     "hatchet": {
-      "version": "0.3.0",
-      "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.0/hatchet-module.tar.gz",
+      "version": "0.3.1",
+      "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.1/hatchet-module.tar.gz",
       "name": "Hatchet",
       "description": "Physically modeled six-string electric guitar. Waveguide strings derived from OneTrick CHONK (Punk Labs LLC), eleven pickup configurations, per-pick variation, palm mute and alternate picking.",
       "repo_url": "https://github.com/legsmechanical/schwung-hatchet"
     },
     "hatchet-player": {
-      "version": "0.3.0",
-      "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.0/hatchet-player-module.tar.gz",
+      "version": "0.3.1",
+      "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.1/hatchet-player-module.tar.gz",
       "name": "Hatchet PLAYER",
       "description": "A guitarist for Hatchet. Shape mode plays what you play the way a genre's guitarist would (stroke, voicing, muting, legato); Pattern mode plays genre patterns from a held chord — punk, post-punk, new wave, goth, indie, classic metal, soul, hard rock. Key and tempo from the host.",
       "repo_url": "https://github.com/legsmechanical/schwung-hatchet"
     },
     "hatchet-amp": {
-      "version": "0.3.0",
-      "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.0/hatchet-amp-module.tar.gz",
+      "version": "0.3.1",
+      "download_url": "https://github.com/legsmechanical/schwung-hatchet/releases/download/v0.3.1/hatchet-amp-module.tar.gz",
       "name": "Hatchet AMP",
       "description": "A light guitar amp and cabinet built from Guitarix's tube, tone-stack and cabinet models: Clean (Twin), Chime (AC30), Crunch (JCM800), Lead (Soldano), Metal (boosted high gain), each with its matched cabinet, plus Width that keeps the low end in the middle.",
       "repo_url": "https://github.com/legsmechanical/schwung-hatchet"
